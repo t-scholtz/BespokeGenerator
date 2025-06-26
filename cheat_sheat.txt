@@ -1,0 +1,7 @@
+//convert elf to asm
+riscv-none-elf-objdump -d source.elf
+
+//convert asm to hex
+riscv-none-elf-as -march=rv32im -o source.o source.s
+riscv-none-elf-ld -T firmware/linker.ld -o firmware.elf source.o
+

@@ -1,0 +1,8 @@
+read_verilog processor/picorv32.v
+synth -top picorv32
+flatten
+opt
+techmap
+abc -g gates
+clean
+write_verilog -noexpr -noattr -norename processor/picorv32_gatelevel.v
