@@ -31,6 +31,7 @@ export PATH="/root/.local/xPacks/@xpack-dev-tools/riscv-none-elf-gcc/14.2.0-3.1/
 
 # Get icaurs
 apt install iverilog
+apt install openjdk-21-jdk
 
 
 # Set default workdir

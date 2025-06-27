@@ -9,8 +9,8 @@ TESTBENCH   = processor/testbench.v
 SIM_OUT     = simv
 LINKER      = buildFiles/linker.ld
 START		= buildFiles/start.S
-ELF         = $(SRC).elf
-HEX         = $(SRC).hex
+ELF         = output/$(SRC).elf
+HEX         = output/$(SRC).hex
 
 # === DEFAULT TARGET ===
 all: hardware $(SIM_OUT) $(HEX)
@@ -27,7 +27,7 @@ asm: source.s
 
 # === dump elf contents ===
 elf_dump: *.elf
-	riscv-none-elf-objdump -d -s *.elf
+	riscv-none-elf-objdump -d -s output/*.elf
 
 # === Compile startup code ===
 start.o: $(START)
@@ -44,14 +44,6 @@ $(ELF): start.o source.o $(LINKER)
 $(HEX): $(ELF)
 	riscv-none-elf-objcopy -O verilog $< $@
 	bash scripts/mem_format.sh $@
-
-# $(HEX): $(ELF) FIRMWARE/TOOLS/firmware_words 
-# 	FIRMWARE/TOOLS/firmware_words  $< -ram $(RAM_SIZE) -max_addr 65535 -out $@
-# 	cp $@ $(FIRMWARE_DIR)/firmware.hex
-# 	echo $@ > $(FIRMWARE_DIR)/firmware.txt
-
-FIRMWARE/TOOLS/firmware_words: FIRMWARE/TOOLS/firmware_words.cpp
-	gcc -o FIRMWARE/TOOLS/firmware_words  FIRMWARE/TOOLS/firmware_words.cpp
 
 # === Icarus Verilog Compilation ===
 $(SIM_OUT): $(TOP).v $(VERILOGS) $(LIBRARY) $(MEMORY) $(TESTBENCH)
@@ -70,7 +62,7 @@ hardware: buildFiles/synth.ys
 # === Clean Everything ===
 clean:
 	rm -rf *.vcd *.elf *.hex *.o
-	rm -rf  $(SIM_OUT) processor/sim processor/*.hex
+	rm -rf  $(SIM_OUT) processor/sim output/*
 
 
 # === Full Rebuild and Simulate ===

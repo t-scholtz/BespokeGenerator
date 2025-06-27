@@ -8,6 +8,14 @@ module testbench;
         #100 resetn = 1;
     end
 
+     initial begin
+        // Start dumping VCD
+        $dumpfile("../output/waveform.vcd");       // Name of the VCD file
+        $dumpvars(0, testbench);         // Dump all variables under 'testbench'
+
+        #100 resetn = 1;
+    end
+
     // Trap signal
     wire trap;
 

@@ -16,7 +16,7 @@ module memory (
     assign rdata = rdata_reg;
 
     initial begin
-        $readmemh("../source.hex", mem);
+        $readmemh("../output/source.hex", mem);
     end
 
     always @(posedge clk) begin
@@ -56,7 +56,7 @@ module memory (
         integer file;
         reg [31:0] word;
         begin
-            file = $fopen("memory_dump.hex", "w");
+            file = $fopen("../output/memory_dump.hex", "w");
             for (i = 0; i < MEM_SIZE; i = i + 4) begin
                 if (i % 64 == 0)
                     $fdisplay(file, "@%08X", i);
