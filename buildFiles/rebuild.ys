@@ -1,0 +1,7 @@
+read_verilog -lib processor/simcells.v  
+read_verilog processor/bespoke.v
+hierarchy -top picorv32
+opt_clean
+rename -enumerate
+clean
+write_verilog -noattr processor/clean_bespoke.v

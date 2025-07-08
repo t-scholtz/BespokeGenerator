@@ -8,10 +8,10 @@ module testbench;
         #100 resetn = 1;
     end
 
-     initial begin
+    initial begin
         // Start dumping VCD
-        $dumpfile("../output/waveform.vcd");       // Name of the VCD file
-        $dumpvars(0, testbench);         // Dump all variables under 'testbench'
+        $dumpfile("output/waveform.vcd");       // Name of the VCD file
+        $dumpvars(0, uut);         
 
         #100 resetn = 1;
     end
@@ -65,17 +65,22 @@ module testbench;
     always @(posedge clk) begin
         if (resetn) begin
             cycle_count <= cycle_count + 1;
-            if (cycle_count == 20000) begin
-                mem_inst.dump_memory();  // Call task to dump memory
+            if (trap) begin
+                $display("Trap triggered at cycle %0d, stopping simulation.", cycle_count);
+                mem_inst.dump_memory();
+                $finish;
+            end else if (cycle_count == 40000) begin
+                mem_inst.dump_memory();
+                $display("Cycle limit reached, stopping simulation.");
                 $finish;
             end
         end
-        if (cpu_mem_wstrb) begin
-            $display("WRITE at %08x = %08x wstrb = %b", cpu_mem_addr, cpu_mem_wdata, cpu_mem_wstrb);
-        end
-        if (!cpu_mem_wstrb) begin
-            $display("READ  at %08x -> %08x", cpu_mem_addr, mem_rdata);
-        end
+        // if (cpu_mem_wstrb) begin
+        //     $display("WRITE at %08x = %08x wstrb = %b", cpu_mem_addr, cpu_mem_wdata, cpu_mem_wstrb);
+        // end
+        // if (!cpu_mem_wstrb) begin
+        //     $display("READ  at %08x -> %08x", cpu_mem_addr, mem_rdata);
+        // end
 
 
     end

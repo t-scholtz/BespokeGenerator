@@ -5,3 +5,70 @@ riscv-none-elf-objdump -d source.elf
 riscv-none-elf-as -march=rv32im -o source.o source.s
 riscv-none-elf-ld -T firmware/linker.ld -o firmware.elf source.o
 
+
+//build and run
+iverilog -o sim testbench.v memory.v simcells.v picorv32_gatelevel.v 
+vvp sim
+
+
+iverilog -o processor/sim processor/testbench.v processor/memory.v processor/simcells.v results/all_input/bespoke_v1.v
+vvp processor/sim
+
+
+export PATH="/root/.local/xPacks/@xpack-dev-tools/riscv-none-elf-gcc/14.2.0-3.1/.content/bin:$PATH"
+make clean
+make hardware
+rm -rf results
+mkdir results
+mkdir results/bubble_sort.c
+make test SRC=testFiles/finite/bubble_sort.c.c
+cp processor/picorv32_gatelevel.v processor/base.v
+python3 scripts/gate_count.py processor/base.v > results/bubble_sort.c/gatecount_orginal.txt
+make bespoke
+cp output/memory_dump.hex results/bubble_sort.c/memDump_orginal.hex
+cp  processor/bespoke.v results/bubble_sort.c/bespoke_v1.v
+python3 scripts/gate_count.py results/bubble_sort.c/bespoke_v1.v > results/bubble_sort.c/gatecount_v1.txt
+mv processor/bespoke.v processor/base.v
+make bespoke
+cp output/memory_dump.hex results/bubble_sort.c/memDump_v1.hex
+cp  processor/bespoke.v results/bubble_sort.c/bespoke_v2.v
+python3 scripts/gate_count.py results/bubble_sort.c/bespoke_v2.v > results/bubble_sort.c/gatecount_v2.txt
+rm -rf output/source.hex
+mkdir results/simple_math
+make test SRC=testFiles/finite/simple_math.c
+cp processor/picorv32_gatelevel.v processor/base.v
+python3 scripts/gate_count.py processor/base.v > results/simple_math/gatecount_orginal.txt
+make bespoke
+cp output/memory_dump.hex results/simple_math/memDump_orginal.hex
+cp  processor/bespoke.v results/simple_math/bespoke_v1.v
+python3 scripts/gate_count.py results/simple_math/bespoke_v1.v > results/simple_math/gatecount_v1.txt
+mv processor/bespoke.v processor/base.v
+make bespoke
+cp output/memory_dump.hex results/simple_math/memDump_v1.hex
+cp  processor/bespoke.v results/simple_math/bespoke_v2.v
+python3 scripts/gate_count.py results/simple_math/bespoke_v2.v > results/simple_math/gatecount_v2.txt
+rm -rf output/source.hex
+mkdir results/fib
+make test SRC=testFiles/finite/fib.c
+cp processor/picorv32_gatelevel.v processor/base.v
+python3 scripts/gate_count.py processor/base.v > results/fib/gatecount_orginal.txt
+make bespoke
+cp output/memory_dump.hex results/fib/memDump_orginal.hex
+cp  processor/bespoke.v results/fib/bespoke_v1.v
+python3 scripts/gate_count.py results/fib/bespoke_v1.v > results/fib/gatecount_v1.txt
+mv processor/bespoke.v processor/base.v
+make bespoke
+cp output/memory_dump.hex results/fib/memDump_v1.hex
+cp  processor/bespoke.v results/fib/bespoke_v2.v
+python3 scripts/gate_count.py results/fib/bespoke_v2.v > results/fib/gatecount_v2.txt
+iverilog -o processor/sim processor/testbench.v processor/memory.v processor/simcells.v processor/bespoke.v
+vvp processor/sim
+cp output/memory_dump.hex results/fib/memDump_v2.hex
+rm -rf output/source.hex
+diff: results/simple_math/memDump_orginal.hex: No such file or directory
+diff: results/simple_math/memDump_v1.hex: No such file or directory
+diff: results/simple_math/memDump_orginal.hex: No such file or directory
+diff: results/simple_math/memDump_v2.hex: No such file or directory
+Traceback (most recent call last):
+  File "/workspace/gen_data.py", line 60, in <module>
+    gate1 = int(line.strip().split(":")[1])

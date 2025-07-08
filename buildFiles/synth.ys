@@ -4,5 +4,6 @@ flatten
 opt
 techmap
 abc -g gates
+rename -enumerate
 clean
 write_verilog -noexpr -noattr -norename processor/picorv32_gatelevel.v

@@ -1,12 +1,11 @@
-    .section .text
-    .globl _start
-    .option norvc         # Disable compressed instructions if needed
+.section .text
+.globl _start
+.option norvc         # Disable compressed instructions if needed
 
 _start:
-    auipc sp, 0x1         # Set SP (redundant here, likely placeholder)
-    mv    sp, sp
+    la sp, _stack_top     # Set up stack from linker symbol
 
-    # Zero out all registers (except x0, sp)
+    # Zero out all registers (except x0 and sp)
     li    ra, 0
     li    gp, 0
     li    tp, 0
@@ -38,9 +37,9 @@ _start:
     li    t5, 0
     li    t6, 0
 
-    # Zero BSS (assuming _bss_start = 0xf8, _bss_end = 0xf8 — update as needed)
-    li    t0, 0xF8        # t0 = _bss_start
-    li    t1, 0xF8        # t1 = _bss_end
+    # Zero out .bss section
+    la    t0, _sbss       # Start of .bss (from linker)
+    la    t1, _ebss       # End of .bss (from linker)
 
 zero_bss_loop:
     bge   t0, t1, zero_bss_done
@@ -49,7 +48,10 @@ zero_bss_loop:
     j     zero_bss_loop
 
 zero_bss_done:
-    jal   a0, main        # Jump to main (linked as symbol)
+    call main             # Call main
+
+stop:
+    ebreak                # Trigger trap (to end simulation or halt debugger)
 
 infinite_loop:
-    j     infinite_loop
+    j infinite_loop       # Safety fallback loop

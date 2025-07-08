@@ -1,22 +1,91 @@
 # === CONFIGURATION ===
-TOP         = processor/top
+PICO		= processor/picorv32
 CPU         = processor/picorv32_gatelevel
+SRC 		?= testFiles/finite/fib.c	# Default source if not passed
+CLEAN_SRC 	:= $(subst $(\t),,$(SRC))
+NAME 		:= $(strip $(basename $(notdir $(CLEAN_SRC))))
 MEMORY      = processor/memory.v
-SRC         = source
-VERILOGS    = $(CPU).v
-LIBRARY     = simple_lib.v
+LIBRARY     = processor/simcells.v
 TESTBENCH   = processor/testbench.v
-SIM_OUT     = simv
 LINKER      = buildFiles/linker.ld
 START		= buildFiles/start.S
-ELF         = output/$(SRC).elf
-HEX         = output/$(SRC).hex
+BASE		= processor/base.v
 
-# === DEFAULT TARGET ===
-all: hardware $(SIM_OUT) $(HEX)
+# === TARGET FILES ===
+BESPOKE		?= $(CPU)_bespoke.v
+SIM_OUT     = simv
+ELF         = output/$(NAME).elf
+HEX         = output/source.hex
+OBJ_START	= output/start.o
+OBJ_SRC		= output/source.o
 
-# === Compile test code ===
-code: $(HEX)
+# === Targets ===
+
+# === BUILD CODE INTO RAM FORMAT TO MAKE IT RUNNABLE ===
+# === Compile test source code with startup source code, link them together and ===
+test: $(HEX) $(OBJ_START) $(START) $(SRC)
+
+# === Compile startup obj code ===
+$(OBJ_START): $(START)
+	riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -c -o $@ $<
+
+# === Compile target obj code ===
+$(OBJ_SRC): $(SRC)
+	riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -c -nostdlib -o $@ $<
+
+# === link source and start obj files into elf ===
+$(ELF):  $(OBJ_START) $(OBJ_SRC) $(LINKER)
+	riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -nostdlib -T $(LINKER) -o $@ $(OBJ_START) $(OBJ_SRC)
+
+# === Convert ELF to HEX ===
+$(HEX): $(ELF)
+	riscv-none-elf-objcopy -O verilog $< $@
+	bash scripts/mem_format.sh $@
+# === === === === === === ===
+
+
+# === Synthesize Gate-Level Netlist ===
+hardware: buildFiles/synth.ys
+	yosys -s buildFiles/synth.ys
+	@bash scripts/clean_netList.sh $(CPU).v
+	@rm -f $(CPU).v.tmp
+	@cp processor/picorv32_gatelevel.v processor/base.v 
+# === === === === === === ===
+
+run: $(TESTBENCH) $(MEMORY) $(LIBRARY) $(BASE)
+	iverilog -o processor/sim $(TESTBENCH) $(MEMORY) $(LIBRARY) $(BASE)
+	@echo "Start time: $$(date)"
+	vvp processor/sim
+	@echo "End time: $$(date)"
+
+# === Synthesize bespoke version of processor ===
+bespoke: buildFiles/synth.ys $(BASE)
+	@rm -rf output/wavefrom.vcd output/memory_dump.hex
+	iverilog -o processor/sim $(TESTBENCH) $(MEMORY) $(LIBRARY) $(BASE)
+	@echo "Start time: $$(date)"
+	vvp processor/sim
+	@echo "End time: $$(date)"
+	@python3 scripts/snip.py
+	@yosys -s buildFiles/rebuild.ys
+	@bash scripts/clean_netList.sh processor/clean_bespoke.v
+	@mv processor/clean_bespoke.v processor/bespoke.v
+
+
+$(CPU).v:
+	hardware
+
+# === Clean Everything ===
+clean:
+	@rm -rf *.vcd *.elf *.hex *.o
+	@rm -rf  $(SIM_OUT) processor/sim output/*
+	@rm -rf processor/base.v processor/bespoke.v
+	@mkdir output/data
+
+# === debug features ===
+
+# === dump elf contents ===
+elf_dump: *.elf
+	riscv-none-elf-objdump -d -s output/*.elf
 
 # === Compile asmbelly file into code ===
 asm: source.s
@@ -25,45 +94,3 @@ asm: source.s
 	riscv-none-elf-objcopy -O verilog  firmware.elf source.hex
 	bash scripts/mem_format.sh source.hex 
 
-# === dump elf contents ===
-elf_dump: *.elf
-	riscv-none-elf-objdump -d -s output/*.elf
-
-# === Compile startup code ===
-start.o: $(START)
-	riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -c -o $@ $<
-# === Compile target code ===
-source.o: $(SRC).c
-	riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -c -nostdlib -o $@ $<
-
-# === Link the source program with startup seqeunce in elf ===
-$(ELF): start.o source.o $(LINKER)
-	riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -nostdlib -T $(LINKER) -o $@ start.o source.o
-
-# === Convert ELF to HEX ===
-$(HEX): $(ELF)
-	riscv-none-elf-objcopy -O verilog $< $@
-	bash scripts/mem_format.sh $@
-
-# === Icarus Verilog Compilation ===
-$(SIM_OUT): $(TOP).v $(VERILOGS) $(LIBRARY) $(MEMORY) $(TESTBENCH)
-	iverilog -g2012 -o $@ $^
-
-# === Run Simulation ===
-run: $(HEX) $(SIM_OUT)
-	vvp $(SIM_OUT)
-
-# === Synthesize Gate-Level Netlist ===
-hardware: buildFiles/synth.ys
-	yosys -s buildFiles/synth.ys
-	bash buildFiles/clean_netList.sh $(CPU).v
-	rm -f $(CPU).v.tmp
-
-# === Clean Everything ===
-clean:
-	rm -rf *.vcd *.elf *.hex *.o
-	rm -rf  $(SIM_OUT) processor/sim output/*
-
-
-# === Full Rebuild and Simulate ===
-rebuild: clean all run

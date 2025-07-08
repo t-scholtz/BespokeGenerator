@@ -1,7 +1,7 @@
 ENTRY(_start)
 
 MEMORY {
-  RAM (xrw) : ORIGIN = 0x00000000, LENGTH = 0x1000   /* 4KB RAM */
+  RAM (xrw) : ORIGIN = 0x00000000, LENGTH = 0x20000   /* 128KB RAM */
 }
 
 /* Define top of stack as end of RAM */
@@ -23,13 +23,13 @@ SECTIONS {
     *(.data*)
   } > RAM AT > RAM
 
-  /* Uninitialized data */
+  /* Uninitialized data section */
   .bss : {
     *(.bss*)
     *(COMMON)
   } > RAM
 
-  /* Provide symbols for startup code to zero .bss and initialize .data */
+  /* Symbols for startup */
   PROVIDE(_sbss = LOADADDR(.bss));
   PROVIDE(_ebss = ADDR(.bss) + SIZEOF(.bss));
   PROVIDE(_sdata = LOADADDR(.data));
