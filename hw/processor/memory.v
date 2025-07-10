@@ -14,8 +14,12 @@ module memory (
     localparam MMIO_WRITE = 32'h0001FFF4;
 
     integer input_file;
+    integer init_file;
     reg input_open;
     reg input_eof;
+    reg input_error;
+    reg input_force_x;
+    reg input_first_read;
 
     reg [7:0] mem [0:MEM_SIZE-1];
     reg [31:0] rdata_reg;
@@ -25,6 +29,16 @@ module memory (
         $readmemh("output/source.hex", mem);
         input_open = 0;
         input_eof = 0;
+        input_error = 0;
+        input_force_x = 0;
+        input_first_read = 1;
+
+            // Clear observed_outputs.hex at the start of simulation
+        init_file = $fopen("output/observed_outputs.hex", "w");
+        if (init_file)
+            $fclose(init_file);
+        else
+            $display("Error: Could not reset observed_outputs.hex");
     end
 
     always @(posedge clk or negedge resetn) begin
@@ -68,6 +82,7 @@ module memory (
                             mem[addr + 0]
                         };
                     end else begin
+                        $display("Error: Out of bounds read detected");
                         rdata_reg <= 32'hXXXXXXXX; // Out-of-bounds read
                     end
                 end
@@ -99,35 +114,46 @@ module memory (
 
     // Read in input values - improved with proper file handling
     function [31:0] load_input_value;
-        input dummy; // Dummy input required by Verilog
+                input dummy; // Dummy input required by Verilog
         reg [31:0] val;
         integer r;
         begin
-            if (!input_open && !input_eof) begin
-                input_file = $fopen("processor/input_val.hex", "r");
-                if (input_file) begin
-                    input_open = 1;
-                end else begin
-                    $display("Warning: Could not open input_val.hex");
-                    input_eof = 1;
-                end
+            if (input_error || input_force_x) begin
+                load_input_value = 32'hXXXXXXXX;
             end
-
-            if (input_open && !input_eof) begin
-                r = $fscanf(input_file, "%h\n", val);
-                if (r != 1) begin
-                    // EOF or parse error - close file
-                    $fclose(input_file);
-                    input_open = 0;
-                    input_eof = 1;
-                    val = 32'hDEADDEAD;
+            else begin
+                // Try to open file if not already open
+                if (!input_open && !input_eof && !input_error) begin
+                    input_file = $fopen("hw/processor/input.hex", "r");
+                    if (input_file) begin
+                        input_open = 1;
+                    end else begin
+                        $display("Error: Could not open input.hex file");
+                        input_error = 1;
+                        load_input_value = 32'hXXXXXXXX;
+                    end
                 end
-            end else begin
-                $display("Blank read");
-                val = 32'hXXXXXXXX;
+                if (input_open && !input_eof && !input_error) begin
+                    r = $fscanf(input_file, "%h\n", val);
+                    if (r != 1) begin
+                        $display("Error: Trouble reading file");
+                        $fclose(input_file);
+                        input_open = 0;
+                        input_eof = 1;
+                        val = 32'hXXXXXXXX;
+                    end else begin
+                        // Check if this is the first read and if it's xxxxxxxx
+                        if (!input_first_read) begin
+                            input_first_read = 1;
+                            if (val === 32'hxxxxxxxx) begin
+                                input_force_x = 1;
+                                val = 32'hXXXXXXXX;
+                            end
+                        end
+                    end
+                    load_input_value = val;
+                end 
             end
-
-            load_input_value = val;
         end
     endfunction
 

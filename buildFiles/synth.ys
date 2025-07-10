@@ -1,4 +1,4 @@
-read_verilog processor/picorv32.v
+read_verilog hw/processor/picorv32.v
 synth -top picorv32
 flatten
 opt
@@ -6,4 +6,4 @@ techmap
 abc -g gates
 rename -enumerate
 clean
-write_verilog -noexpr -noattr -norename processor/picorv32_gatelevel.v
+write_verilog -noexpr -noattr -norename hw/gateNetList/original.v

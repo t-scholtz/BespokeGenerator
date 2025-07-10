@@ -1,5 +1,6 @@
 from dataclasses import dataclass
-from typing import List, Dict, Tuple
+import os
+from typing import List, Dict
 
 @dataclass
 class Module:
@@ -16,10 +17,9 @@ def main():
     modules: Dict[str,Module] = {}
     outputWires: Dict[str, List[str]] = {}
 
-
     gate_prefixes = ("AND_", "OR_", "NOT_", "NAND_", "NOR_", "XOR_", "ANDNOT_", "ORNOT_","XNOR_","DFFE_PP_","DFF_P_","SDFFCE_PN0P_","SDFF_PN0_","SDFFE_PN0P_","SDFFE_PP0P_","SDFFE_PP1P_","SDFFE_PN0N_","SDFF_PP0_","SDFFCE_PP0P_")
 
-    with open("processor/base.v", "r") as file:
+    with open("hw/gateNetList/base.v", "r") as file:
         file_iter = iter(file)
 
         for line in file_iter:
@@ -110,9 +110,7 @@ def main():
                                     wire_list[wire_name] = [vcd_id]
                         else:
                             print(f"Lookup error: {module_name} is not in modules for param: {param}")
-                                
                 continue
-
             if parsing_values:
                 value_changes+=1
                 if not line or line.startswith("$"):
@@ -133,6 +131,7 @@ def main():
 
     change_list: Dict[str,str] = {}
 
+    #May need to come back to this
     for wire in wire_list.keys():
         if len(wire_list[wire])>0:
             changes = vcd_ID_values[wire_list[wire][0]]
@@ -142,41 +141,40 @@ def main():
                         print(f"ERROR - DISCREPCY IN WIRE VALUES FOR {wire}: {wire_list[wire]}")
             if len(changes)==1:
                 if changes[0]=='x':
-                    change_list[wire]=f"blank" #TODO - firgure what to do in this case
+                    change_list[wire]=f"1'hx" #TODO - firgure what to do in this case
                 else:
                     change_list[wire]=f"1'h{changes[0]}"
-            elif len(changes) == 2 and 'x' in changes:
-                notX = next(c for c in changes if c != 'x')
-                change_list[wire] = f"1'h{notX}"
+            elif len(changes) == 2 and 'x' in changes[0]: # if 0->1 or 1->0 or 1->x we don't care, but if x->1 that indicates that it at starttime, starting value doesn't matter but evertually it settles on constant
+                change_list[wire] = f"1'h{changes[1]}"
 
-    #DEBUG INFO
-    with open("output/data/gate_data.txt", "w") as f:
-        for gate_id in modules.keys():
-            f.write(f"{gate_id}|{modules[gate_id].gate_type}:{modules[gate_id].parts}\n")
+    # #DEBUG INFO
+    # with open("output/data/gate_data.txt", "w") as f:
+    #     for gate_id in modules.keys():
+    #         f.write(f"{gate_id}|{modules[gate_id].gate_type}:{modules[gate_id].parts}\n")
 
-    with open("output/data/wire_list.txt", "w") as f:
-        for wire in wire_list.keys():
-            f.write(f"{wire} : {wire_list[wire]}\n")
+    # with open("output/data/wire_list.txt", "w") as f:
+    #     for wire in wire_list.keys():
+    #         f.write(f"{wire} : {wire_list[wire]}\n")
 
-    with open("output/data/vcd_change_log.txt", "w") as f:
-        for vcd_ID in vcd_ID_values.keys():
-            f.write(f"{vcd_ID} : {vcd_ID_values[vcd_ID]}\n")
+    # with open("output/data/vcd_change_log.txt", "w") as f:
+    #     for vcd_ID in vcd_ID_values.keys():
+    #         f.write(f"{vcd_ID} : {vcd_ID_values[vcd_ID]}\n")
 
-    with open("output/data/update_list.txt", "w") as f:
-        for wire in change_list.keys():
-            f.write(f"{wire} : {change_list[wire]}\n")
+    # with open("output/data/update_list.txt", "w") as f:
+    #     for wire in change_list.keys():
+    #         f.write(f"{wire} : {change_list[wire]}\n")
 
-    with open("output/data/output_list.txt", "w") as f:
-        for wire in outputWires.keys():
-            f.write(f"{wire} : {outputWires[wire]}\n")
+    # with open("output/data/output_list.txt", "w") as f:
+    #     for wire in outputWires.keys():
+    #         f.write(f"{wire} : {outputWires[wire]}\n")
 
     #Data log
     print(f"List of wire to update/snip: {len(change_list)}")
     change_count=0
 
     # Modify gate-level netlist updating with change_list values
-    with open("processor/base.v", "r") as infile, \
-         open("processor/bespoke.v", "w") as outfile:
+    with open("hw/gateNetList/base.v", "r") as infile, \
+         open("hw/gateNetList/bespoke.v", "w") as outfile:
 
         inside_gate = False
         gate_buffer = []
@@ -254,10 +252,11 @@ def main():
 
                 outfile.write(line)
             elif "endmodule" in line:
-                with open("output/data/output_list.txt", "a") as f:
-                    f.write("===============================\n")
-                    for wire in outputWires.keys():
-                        f.write(f"{wire} : {outputWires[wire]}\n")
+                if os.path.isfile("output/data/output_list.txt"):
+                    with open("output/data/output_list.txt", "a") as f:
+                        f.write("===============================\n")
+                        for wire in outputWires.keys():
+                            f.write(f"{wire} : {outputWires[wire]}\n")
 
 
                 for wires in outputWires.keys():
