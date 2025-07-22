@@ -1,9 +1,9 @@
 read_verilog hw/processor/picorv32.v
 synth -top picorv32
 flatten
+techmap -map +/techmap.v
 opt
-techmap
-abc -g gates
+abc -g simple
 rename -enumerate
 clean
-write_verilog -noexpr -noattr -norename hw/gateNetList/original.v
+write_verilog -noexpr -noattr -norename hw/gateNetList/pico_gate_netlist.v

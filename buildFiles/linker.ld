@@ -4,7 +4,6 @@ MEMORY {
   RAM (xrw) : ORIGIN = 0x00000000, LENGTH = 0x20000   /* 128KB RAM */
 }
 
-/* Define top of stack as end of RAM */
 _stack_top = ORIGIN(RAM) + LENGTH(RAM);
 
 SECTIONS {
