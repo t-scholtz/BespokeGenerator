@@ -1,5 +1,5 @@
 //convert elf to asm
-riscv-none-elf-objdump -d source.elf
+riscv-none-elf-objdump -d output/source.elf
 
 //convert asm to hex
 riscv-none-elf-as -march=rv32im -o source.o source.s

@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 # Configuration
-DIR = os.path.abspath("testFiles/EmbeddedSensors")
+DIR = os.path.abspath("testFiles/CustomTestSuite")
 RESULTS_DIR = os.path.abspath("results")
 GATE_COUNT_SCRIPT = "scripts/gate_count.py"
 ORG_V = "hw/gateNetList/pico_gate_netlist.v"

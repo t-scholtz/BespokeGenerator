@@ -496,7 +496,7 @@ endmodule
 //-
 module SR_NN_ (S, R, Q);
 input S, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
 		Q <= 0;
@@ -520,7 +520,7 @@ endmodule
 //-
 module SR_NP_ (S, R, Q);
 input S, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
 		Q <= 0;
@@ -544,7 +544,7 @@ endmodule
 //-
 module SR_PN_ (S, R, Q);
 input S, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
 		Q <= 0;
@@ -568,7 +568,7 @@ endmodule
 //-
 module SR_PP_ (S, R, Q);
 input S, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
 		Q <= 0;
@@ -588,7 +588,7 @@ endmodule
 //-
 module FF_ (D, Q);
 input D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @($global_clock) begin
 	Q <= D;
 end
@@ -609,7 +609,7 @@ endmodule
 //-
 module DFF_N_ (D, C, Q);
 input D, C;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	Q <= D;
 end
@@ -629,7 +629,7 @@ endmodule
 //-
 module DFF_P_ (D, C, Q);
 input D, C;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	Q <= D;
 end
@@ -649,7 +649,7 @@ endmodule
 //-
 module DFFE_NN_ (D, C, E, Q);
 input D, C, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (!E) Q <= D;
 end
@@ -669,7 +669,7 @@ endmodule
 //-
 module DFFE_NP_ (D, C, E, Q);
 input D, C, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E) Q <= D;
 end
@@ -689,7 +689,7 @@ endmodule
 //-
 module DFFE_PN_ (D, C, E, Q);
 input D, C, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (!E) Q <= D;
 end
@@ -709,7 +709,7 @@ endmodule
 //-
 module DFFE_PP_ (D, C, E, Q);
 input D, C, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E) Q <= D;
 end
@@ -730,7 +730,7 @@ endmodule
 //-
 module DFF_NN0_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -754,7 +754,7 @@ endmodule
 //-
 module DFF_NN1_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge R) begin
 	if (R == 0)
 		Q <= 1;
@@ -778,7 +778,7 @@ endmodule
 //-
 module DFF_NP0_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -802,7 +802,7 @@ endmodule
 //-
 module DFF_NP1_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge R) begin
 	if (R == 1)
 		Q <= 1;
@@ -826,7 +826,7 @@ endmodule
 //-
 module DFF_PN0_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -850,7 +850,7 @@ endmodule
 //-
 module DFF_PN1_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge R) begin
 	if (R == 0)
 		Q <= 1;
@@ -874,7 +874,7 @@ endmodule
 //-
 module DFF_PP0_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -898,7 +898,7 @@ endmodule
 //-
 module DFF_PP1_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+  output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge R) begin
 	if (R == 1)
 		Q <= 1;
@@ -923,7 +923,7 @@ endmodule
 //-
 module DFFE_NN0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -948,7 +948,7 @@ endmodule
 //-
 module DFFE_NN0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -973,7 +973,7 @@ endmodule
 //-
 module DFFE_NN1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge R) begin
 	if (R == 0)
 		Q <= 1;
@@ -998,7 +998,7 @@ endmodule
 //-
 module DFFE_NN1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge R) begin
 	if (R == 0)
 		Q <= 1;
@@ -1023,7 +1023,7 @@ endmodule
 //-
 module DFFE_NP0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1048,7 +1048,7 @@ endmodule
 //-
 module DFFE_NP0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1073,7 +1073,7 @@ endmodule
 //-
 module DFFE_NP1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge R) begin
 	if (R == 1)
 		Q <= 1;
@@ -1098,7 +1098,7 @@ endmodule
 //-
 module DFFE_NP1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge R) begin
 	if (R == 1)
 		Q <= 1;
@@ -1123,7 +1123,7 @@ endmodule
 //-
 module DFFE_PN0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1148,7 +1148,7 @@ endmodule
 //-
 module DFFE_PN0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1173,7 +1173,7 @@ endmodule
 //-
 module DFFE_PN1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge R) begin
 	if (R == 0)
 		Q <= 1;
@@ -1198,7 +1198,7 @@ endmodule
 //-
 module DFFE_PN1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge R) begin
 	if (R == 0)
 		Q <= 1;
@@ -1223,7 +1223,7 @@ endmodule
 //-
 module DFFE_PP0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1248,7 +1248,7 @@ endmodule
 //-
 module DFFE_PP0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1273,7 +1273,7 @@ endmodule
 //-
 module DFFE_PP1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge R) begin
 	if (R == 1)
 		Q <= 1;
@@ -1298,7 +1298,7 @@ endmodule
 //-
 module DFFE_PP1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge R) begin
 	if (R == 1)
 		Q <= 1;
@@ -1322,7 +1322,7 @@ endmodule
 //-
 module ALDFF_NN_ (D, C, L, AD, Q);
 input D, C, L, AD;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge L) begin
 	if (L == 0)
 		Q <= AD;
@@ -1346,7 +1346,7 @@ endmodule
 //-
 module ALDFF_NP_ (D, C, L, AD, Q);
 input D, C, L, AD;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge L) begin
 	if (L == 1)
 		Q <= AD;
@@ -1370,7 +1370,7 @@ endmodule
 //-
 module ALDFF_PN_ (D, C, L, AD, Q);
 input D, C, L, AD;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge L) begin
 	if (L == 0)
 		Q <= AD;
@@ -1394,7 +1394,7 @@ endmodule
 //-
 module ALDFF_PP_ (D, C, L, AD, Q);
 input D, C, L, AD;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge L) begin
 	if (L == 1)
 		Q <= AD;
@@ -1419,7 +1419,7 @@ endmodule
 //-
 module ALDFFE_NNN_ (D, C, L, AD, E, Q);
 input D, C, L, AD, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge L) begin
 	if (L == 0)
 		Q <= AD;
@@ -1444,7 +1444,7 @@ endmodule
 //-
 module ALDFFE_NNP_ (D, C, L, AD, E, Q);
 input D, C, L, AD, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or negedge L) begin
 	if (L == 0)
 		Q <= AD;
@@ -1469,7 +1469,7 @@ endmodule
 //-
 module ALDFFE_NPN_ (D, C, L, AD, E, Q);
 input D, C, L, AD, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge L) begin
 	if (L == 1)
 		Q <= AD;
@@ -1494,7 +1494,7 @@ endmodule
 //-
 module ALDFFE_NPP_ (D, C, L, AD, E, Q);
 input D, C, L, AD, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C or posedge L) begin
 	if (L == 1)
 		Q <= AD;
@@ -1519,7 +1519,7 @@ endmodule
 //-
 module ALDFFE_PNN_ (D, C, L, AD, E, Q);
 input D, C, L, AD, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge L) begin
 	if (L == 0)
 		Q <= AD;
@@ -1544,7 +1544,7 @@ endmodule
 //-
 module ALDFFE_PNP_ (D, C, L, AD, E, Q);
 input D, C, L, AD, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or negedge L) begin
 	if (L == 0)
 		Q <= AD;
@@ -1569,7 +1569,7 @@ endmodule
 //-
 module ALDFFE_PPN_ (D, C, L, AD, E, Q);
 input D, C, L, AD, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge L) begin
 	if (L == 1)
 		Q <= AD;
@@ -1594,7 +1594,7 @@ endmodule
 //-
 module ALDFFE_PPP_ (D, C, L, AD, E, Q);
 input D, C, L, AD, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C or posedge L) begin
 	if (L == 1)
 		Q <= AD;
@@ -1620,7 +1620,7 @@ endmodule
 //-
 module DFFSR_NNN_ (C, S, R, D, Q);
 input C, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, negedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1648,7 +1648,7 @@ endmodule
 //-
 module DFFSR_NNP_ (C, S, R, D, Q);
 input C, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, negedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1676,7 +1676,7 @@ endmodule
 //-
 module DFFSR_NPN_ (C, S, R, D, Q);
 input C, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, posedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1704,7 +1704,7 @@ endmodule
 //-
 module DFFSR_NPP_ (C, S, R, D, Q);
 input C, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, posedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1732,7 +1732,7 @@ endmodule
 //-
 module DFFSR_PNN_ (C, S, R, D, Q);
 input C, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, negedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1760,7 +1760,7 @@ endmodule
 //-
 module DFFSR_PNP_ (C, S, R, D, Q);
 input C, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, negedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1788,7 +1788,7 @@ endmodule
 //-
 module DFFSR_PPN_ (C, S, R, D, Q);
 input C, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, posedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1816,7 +1816,7 @@ endmodule
 //-
 module DFFSR_PPP_ (C, S, R, D, Q);
 input C, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, posedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1844,7 +1844,7 @@ endmodule
 //-
 module DFFSRE_NNNN_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, negedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1872,7 +1872,7 @@ endmodule
 //-
 module DFFSRE_NNNP_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, negedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1900,7 +1900,7 @@ endmodule
 //-
 module DFFSRE_NNPN_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, negedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1928,7 +1928,7 @@ endmodule
 //-
 module DFFSRE_NNPP_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, negedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -1956,7 +1956,7 @@ endmodule
 //-
 module DFFSRE_NPNN_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, posedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -1984,7 +1984,7 @@ endmodule
 //-
 module DFFSRE_NPNP_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, posedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -2012,7 +2012,7 @@ endmodule
 //-
 module DFFSRE_NPPN_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, posedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -2040,7 +2040,7 @@ endmodule
 //-
 module DFFSRE_NPPP_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C, posedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -2068,7 +2068,7 @@ endmodule
 //-
 module DFFSRE_PNNN_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, negedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -2096,7 +2096,7 @@ endmodule
 //-
 module DFFSRE_PNNP_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, negedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -2124,7 +2124,7 @@ endmodule
 //-
 module DFFSRE_PNPN_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, negedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -2152,7 +2152,7 @@ endmodule
 //-
 module DFFSRE_PNPP_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, negedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -2180,7 +2180,7 @@ endmodule
 //-
 module DFFSRE_PPNN_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, posedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -2208,7 +2208,7 @@ endmodule
 //-
 module DFFSRE_PPNP_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, posedge S, negedge R) begin
 	if (R == 0)
 		Q <= 0;
@@ -2236,7 +2236,7 @@ endmodule
 //-
 module DFFSRE_PPPN_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, posedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -2264,7 +2264,7 @@ endmodule
 //-
 module DFFSRE_PPPP_ (C, S, R, E, D, Q);
 input C, S, R, E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C, posedge S, posedge R) begin
 	if (R == 1)
 		Q <= 0;
@@ -2290,7 +2290,7 @@ endmodule
 //-
 module SDFF_NN0_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 0)
 		Q <= 0;
@@ -2314,7 +2314,7 @@ endmodule
 //-
 module SDFF_NN1_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 0)
 		Q <= 1;
@@ -2338,7 +2338,7 @@ endmodule
 //-
 module SDFF_NP0_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 1)
 		Q <= 0;
@@ -2362,7 +2362,7 @@ endmodule
 //-
 module SDFF_NP1_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 1)
 		Q <= 1;
@@ -2386,7 +2386,7 @@ endmodule
 //-
 module SDFF_PN0_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 0)
 		Q <= 0;
@@ -2410,7 +2410,7 @@ endmodule
 //-
 module SDFF_PN1_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 0)
 		Q <= 1;
@@ -2434,7 +2434,7 @@ endmodule
 //-
 module SDFF_PP0_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 1)
 		Q <= 0;
@@ -2458,7 +2458,7 @@ endmodule
 //-
 module SDFF_PP1_ (D, C, R, Q);
 input D, C, R;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 1)
 		Q <= 1;
@@ -2483,7 +2483,7 @@ endmodule
 //-
 module SDFFE_NN0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 0)
 		Q <= 0;
@@ -2508,7 +2508,7 @@ endmodule
 //-
 module SDFFE_NN0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 0)
 		Q <= 0;
@@ -2533,7 +2533,7 @@ endmodule
 //-
 module SDFFE_NN1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 0)
 		Q <= 1;
@@ -2558,7 +2558,7 @@ endmodule
 //-
 module SDFFE_NN1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 0)
 		Q <= 1;
@@ -2583,7 +2583,7 @@ endmodule
 //-
 module SDFFE_NP0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 1)
 		Q <= 0;
@@ -2608,7 +2608,7 @@ endmodule
 //-
 module SDFFE_NP0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 1)
 		Q <= 0;
@@ -2633,7 +2633,7 @@ endmodule
 //-
 module SDFFE_NP1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 1)
 		Q <= 1;
@@ -2658,7 +2658,7 @@ endmodule
 //-
 module SDFFE_NP1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (R == 1)
 		Q <= 1;
@@ -2683,7 +2683,7 @@ endmodule
 //-
 module SDFFE_PN0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 0)
 		Q <= 0;
@@ -2708,7 +2708,7 @@ endmodule
 //-
 module SDFFE_PN0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 0)
 		Q <= 0;
@@ -2733,7 +2733,7 @@ endmodule
 //-
 module SDFFE_PN1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 0)
 		Q <= 1;
@@ -2758,7 +2758,7 @@ endmodule
 //-
 module SDFFE_PN1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 0)
 		Q <= 1;
@@ -2783,7 +2783,7 @@ endmodule
 //-
 module SDFFE_PP0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 1)
 		Q <= 0;
@@ -2808,7 +2808,7 @@ endmodule
 //-
 module SDFFE_PP0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 1)
 		Q <= 0;
@@ -2833,7 +2833,7 @@ endmodule
 //-
 module SDFFE_PP1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 1)
 		Q <= 1;
@@ -2858,7 +2858,7 @@ endmodule
 //-
 module SDFFE_PP1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (R == 1)
 		Q <= 1;
@@ -2883,7 +2883,7 @@ endmodule
 //-
 module SDFFCE_NN0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E == 0) begin
 		if (R == 0)
@@ -2910,7 +2910,7 @@ endmodule
 //-
 module SDFFCE_NN0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E == 1) begin
 		if (R == 0)
@@ -2937,7 +2937,7 @@ endmodule
 //-
 module SDFFCE_NN1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E == 0) begin
 		if (R == 0)
@@ -2964,7 +2964,7 @@ endmodule
 //-
 module SDFFCE_NN1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E == 1) begin
 		if (R == 0)
@@ -2991,7 +2991,7 @@ endmodule
 //-
 module SDFFCE_NP0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E == 0) begin
 		if (R == 1)
@@ -3018,7 +3018,7 @@ endmodule
 //-
 module SDFFCE_NP0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E == 1) begin
 		if (R == 1)
@@ -3045,7 +3045,7 @@ endmodule
 //-
 module SDFFCE_NP1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E == 0) begin
 		if (R == 1)
@@ -3072,7 +3072,7 @@ endmodule
 //-
 module SDFFCE_NP1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(negedge C) begin
 	if (E == 1) begin
 		if (R == 1)
@@ -3099,7 +3099,7 @@ endmodule
 //-
 module SDFFCE_PN0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E == 0) begin
 		if (R == 0)
@@ -3126,7 +3126,7 @@ endmodule
 //-
 module SDFFCE_PN0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E == 1) begin
 		if (R == 0)
@@ -3153,7 +3153,7 @@ endmodule
 //-
 module SDFFCE_PN1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E == 0) begin
 		if (R == 0)
@@ -3180,7 +3180,7 @@ endmodule
 //-
 module SDFFCE_PN1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E == 1) begin
 		if (R == 0)
@@ -3207,7 +3207,7 @@ endmodule
 //-
 module SDFFCE_PP0N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E == 0) begin
 		if (R == 1)
@@ -3234,7 +3234,7 @@ endmodule
 //-
 module SDFFCE_PP0P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E == 1) begin
 		if (R == 1)
@@ -3261,7 +3261,7 @@ endmodule
 //-
 module SDFFCE_PP1N_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E == 0) begin
 		if (R == 1)
@@ -3288,7 +3288,7 @@ endmodule
 //-
 module SDFFCE_PP1P_ (D, C, R, E, Q);
 input D, C, R, E;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @(posedge C) begin
 	if (E == 1) begin
 		if (R == 1)
@@ -3313,7 +3313,7 @@ endmodule
 //-
 module DLATCH_N_ (E, D, Q);
 input E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (E == 0)
 		Q <= D;
@@ -3334,7 +3334,7 @@ endmodule
 //-
 module DLATCH_P_ (E, D, Q);
 input E, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (E == 1)
 		Q <= D;
@@ -3356,7 +3356,7 @@ endmodule
 //-
 module DLATCH_NN0_ (E, R, D, Q);
 input E, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
                 Q <= 0;
@@ -3380,7 +3380,7 @@ endmodule
 //-
 module DLATCH_NN1_ (E, R, D, Q);
 input E, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
                 Q <= 1;
@@ -3404,7 +3404,7 @@ endmodule
 //-
 module DLATCH_NP0_ (E, R, D, Q);
 input E, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
                 Q <= 0;
@@ -3428,7 +3428,7 @@ endmodule
 //-
 module DLATCH_NP1_ (E, R, D, Q);
 input E, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
                 Q <= 1;
@@ -3452,7 +3452,7 @@ endmodule
 //-
 module DLATCH_PN0_ (E, R, D, Q);
 input E, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
                 Q <= 0;
@@ -3476,7 +3476,7 @@ endmodule
 //-
 module DLATCH_PN1_ (E, R, D, Q);
 input E, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
                 Q <= 1;
@@ -3500,7 +3500,7 @@ endmodule
 //-
 module DLATCH_PP0_ (E, R, D, Q);
 input E, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
                 Q <= 0;
@@ -3524,7 +3524,7 @@ endmodule
 //-
 module DLATCH_PP1_ (E, R, D, Q);
 input E, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
                 Q <= 1;
@@ -3550,7 +3550,7 @@ endmodule
 //-
 module DLATCHSR_NNN_ (E, S, R, D, Q);
 input E, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
 		Q <= 0;
@@ -3578,7 +3578,7 @@ endmodule
 //-
 module DLATCHSR_NNP_ (E, S, R, D, Q);
 input E, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
 		Q <= 0;
@@ -3606,7 +3606,7 @@ endmodule
 //-
 module DLATCHSR_NPN_ (E, S, R, D, Q);
 input E, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
 		Q <= 0;
@@ -3634,7 +3634,7 @@ endmodule
 //-
 module DLATCHSR_NPP_ (E, S, R, D, Q);
 input E, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
 		Q <= 0;
@@ -3662,7 +3662,7 @@ endmodule
 //-
 module DLATCHSR_PNN_ (E, S, R, D, Q);
 input E, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
 		Q <= 0;
@@ -3690,7 +3690,7 @@ endmodule
 //-
 module DLATCHSR_PNP_ (E, S, R, D, Q);
 input E, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
 		Q <= 0;
@@ -3718,7 +3718,7 @@ endmodule
 //-
 module DLATCHSR_PPN_ (E, S, R, D, Q);
 input E, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 0)
 		Q <= 0;
@@ -3746,7 +3746,7 @@ endmodule
 //-
 module DLATCHSR_PPP_ (E, S, R, D, Q);
 input E, S, R, D;
-output reg Q;
+output reg Q; initial Q = 1'b0;
 always @* begin
 	if (R == 1)
 		Q <= 0;

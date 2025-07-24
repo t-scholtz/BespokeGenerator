@@ -7,9 +7,9 @@ module testbench;
     reg flag = 0;
     initial begin
         resetn = 0;
-        #5;
+        #10;
         flag = 1;
-        #5;
+        #10;
         resetn = 1;  // Deassert reset after delay
     end
 
@@ -71,25 +71,25 @@ module testbench;
             cycle_count <= cycle_count + 1;
 
             // Debug output
-            // $display("Cycle: %0d | Time: %0t", cycle_count, $time);
-            // $display("  PC          = 0x%08x    |0x%b", pc, pc);
-            // $display("  mem_valid   = %b", cpu_mem_valid);
-            // $display("  mem_instr   = %b", cpu_mem_instr);
-            // $display("  mem_ready   = %b", mem_ready);
-            // $display("  mem_addr    = 0x%08x", cpu_mem_addr);
-            // $display("  mem_wdata   = 0x%08x", cpu_mem_wdata);
-            // $display("  mem_wstrb   = %b", cpu_mem_wstrb);
-            // $display("  mem_rdata   = 0x%08x", mem_rdata);
-            // $display("  trap        = %b", trap);
-            // $display("----------------------------------------");
+            $display("Cycle: %0d | Time: %0t", cycle_count, $time);
+            $display("  PC          = 0x%08x    |0x%b", pc, pc);
+            $display("  mem_valid   = %b", cpu_mem_valid);
+            $display("  mem_instr   = %b", cpu_mem_instr);
+            $display("  mem_ready   = %b", mem_ready);
+            $display("  mem_addr    = 0x%08x", cpu_mem_addr);
+            $display("  mem_wdata   = 0x%08x", cpu_mem_wdata);
+            $display("  mem_wstrb   = %b", cpu_mem_wstrb);
+            $display("  mem_rdata   = 0x%08x", mem_rdata);
+            $display("  trap        = %b", trap);
+            $display("----------------------------------------");
 
-            // if (cpu_mem_valid ) begin
-            //     if (cpu_mem_wstrb != 0) begin
-            //         $display("  WRITE at %08x = %08x (wstrb = %b)", cpu_mem_addr, cpu_mem_wdata, cpu_mem_wstrb);
-            //     end else begin
-            //         $display("  READ  at %08x -> %08x", cpu_mem_addr, mem_rdata);
-            //     end
-            // end
+            if (cpu_mem_valid ) begin
+                if (cpu_mem_wstrb != 0) begin
+                    $display("  WRITE at %08x = %08x (wstrb = %b)", cpu_mem_addr, cpu_mem_wdata, cpu_mem_wstrb);
+                end else begin
+                    $display("  READ  at %08x -> %08x", cpu_mem_addr, mem_rdata);
+                end
+            end
 
             if (trap) begin
                 $display("Trap triggered at cycle %0d, stopping simulation.", cycle_count);
@@ -97,7 +97,7 @@ module testbench;
                 $fclose(result_file);
                 mem_inst.dump_memory();
                 $finish;
-            end else if (cycle_count == 100000) begin
+            end else if (cycle_count == 3200) begin
                 $display("Cycle limit reached, stopping simulation.");
                 $fdisplay(result_file, "Timeout");
                 $fclose(result_file);

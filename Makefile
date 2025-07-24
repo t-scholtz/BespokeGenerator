@@ -107,8 +107,9 @@ $(HEX): $(ELF)
 
 # === Clean Everything ===
 clean:
-	make clean_build
 	make clean_results
+	make clean_build
+	
 
 clean_build:
 	rm -rf *.vcd *.elf *.hex *.o

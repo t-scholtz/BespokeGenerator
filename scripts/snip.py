@@ -261,13 +261,13 @@ class NetlistProcessor:
         """Analyze wires to identify constants and unused wires"""
         print("Analyzing wire usage...")
         
-        # Clean data - remove unnecessary changes (e.g., 0 -> 0)
+        # Clean data - remove unnecessary changes (e.g., 0 -> 0) | don't clean x - > x
         for vcd_id in self.vcd_id_values:
             values = self.vcd_id_values[vcd_id]
             if len(values) > 1:
                 cleaned_values = [values[0]]
                 for i in range(1, len(values)):
-                    if values[i] != values[i-1]:
+                    if values[i] != values[i-1] or values[i] == 'x' :
                         cleaned_values.append(values[i])
                 self.vcd_id_values[vcd_id] = cleaned_values
         
@@ -301,6 +301,7 @@ class NetlistProcessor:
                         else:
                             constant_named += 1
                             print(f"Constant but named wire (not optimizing): {wire} = {changes[0]}")
+
             else:
                 self.floating_wires.add(wire)
         
