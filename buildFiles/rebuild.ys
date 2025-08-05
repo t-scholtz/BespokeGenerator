@@ -1,4 +1,4 @@
-read_verilog -lib hw/processor/simcells.v
+read_verilog -lib hw/processor/simcells.v  
 read_verilog hw/gateNetList/bespoke.v
 hierarchy -top picorv32
 opt_clean

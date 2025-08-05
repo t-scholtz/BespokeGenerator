@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 # Configuration
-DIR = os.path.abspath("testFiles/CustomTestSuite")
+DIR = os.path.abspath("testFiles")
 RESULTS_DIR = os.path.abspath("results")
 GATE_COUNT_SCRIPT = "scripts/gate_count.py"
 ORG_V = "hw/gateNetList/pico_gate_netlist.v"
@@ -94,7 +94,8 @@ def run_single_test(test_name, test_dir):
     """Run a single test case."""
     base_name = test_name.split(".")[0]
     result_dir = os.path.join(RESULTS_DIR, base_name)
-    os.system("make clean")
+    os.system("rm -rf output/*")
+    os.system("mkdir output/data")
     os.makedirs(result_dir, exist_ok=True)
     
     print(f"Running test: {test_name} | {time.ctime()}")

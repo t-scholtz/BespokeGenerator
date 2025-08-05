@@ -1,9 +1,10 @@
-read_verilog x_cmp.v
-synth -top x_cmp
+read_verilog hw/processor/picorv32.v
+synth -top picorv32
 flatten
-techmap -map +/techmap.v
+dfflegalize -cell $_DFF_P_ 0 -cell $_DFF_N_ 0
+techmap -map hw/lib/techmap_dff.v -map +/techmap.v
 opt
 abc -g simple
 rename -enumerate
 clean
-write_verilog -noexpr -noattr -norename x_cmp_netlist.v
+write_verilog -noexpr -noattr -norename hw/gateNetList/pico_gate_netlist.v
