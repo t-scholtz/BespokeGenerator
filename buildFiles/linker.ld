@@ -22,16 +22,24 @@ SECTIONS {
     *(.data*)
   } > RAM AT > RAM
 
+
   /* Uninitialized data section */
   .bss : {
     *(.bss*)
     *(COMMON)
   } > RAM
 
+  /* Reserve 1KB for the stack at the top of RAM */
+  . = ORIGIN(RAM) + LENGTH(RAM) - 0x400;
+  _stack_top = .;
+  .stack (NOLOAD) : {
+    . = . + 0x400;
+  } > RAM
+
   /* Symbols for startup */
-  PROVIDE(_sbss = LOADADDR(.bss));
+  PROVIDE(_sbss = ADDR(.bss));
   PROVIDE(_ebss = ADDR(.bss) + SIZEOF(.bss));
-  PROVIDE(_sdata = LOADADDR(.data));
+  PROVIDE(_sdata = ADDR(.data));
   PROVIDE(_edata = ADDR(.data) + SIZEOF(.data));
 
   /* Align end */

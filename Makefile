@@ -1,6 +1,7 @@
 # === CONFIGURATION ===
 PICO		= hw/processor/picorv32
 DARK		= hw/processor/darkRisc
+CPU			= $(DARK)
 NETLIST     = hw/gateNetList/pico_gate_netlist
 override SRC ?= testFiles/finite/fib
 SRC_DIR := $(SRC)/source
@@ -54,9 +55,9 @@ run_bespoke:
 run_netlist: 
 	@make run BASE=$(NETLIST).v
 
-run_cpu: $(TESTBENCH) $(MEMORY) $(DARK).v
+run_cpu: $(TESTBENCH) $(MEMORY) $(CPU).v
 	@rm -rf output/waveform.vcd output/memory_dump.hex
-	@iverilog -o $(SIM) $(TESTBENCH) $(MEMORY) $(DARK).v
+	@iverilog -o $(SIM) $(TESTBENCH) $(MEMORY) $(CPU).v
 	@echo "Start time: $$(date)"
 	@vvp $(SIM)
 	@echo "End time: $$(date)"

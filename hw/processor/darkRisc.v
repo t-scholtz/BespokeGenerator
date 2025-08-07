@@ -139,7 +139,9 @@ module darkriscv
     input             DDACK,// data ack
 
     input             BERR, // bus error
-    
+
+    output            EBRK,
+
 `ifdef SIMULATION
     input             ESIMREQ,  // end simulation req
     output reg        ESIMACK = 0,  // end simulation ack
@@ -441,8 +443,7 @@ module darkriscv
 `endif
 
     // C-group: CSRRW
-
-    wire EBRK = SYS && FCT3==0 && XIDATA[31:20]==12'b000000000001; // ebreak always decodable, for simulation
+    assign EBRK = SYS && FCT3==0 && XIDATA[31:20]==12'b000000000001; // ebreak always decodable, for simulation
 
     // exceptions
 
