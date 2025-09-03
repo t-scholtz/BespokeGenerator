@@ -1,0 +1,11 @@
+read_verilog -lib ../../lib/simcells.v
+read_verilog  hw/cores/riscvim/picorv32/netlist/bespoke.v
+synth -top openMSP430
+flatten
+dfflegalize -cell $_DFF_P_ 0 -cell $_DFF_N_ 0 -cell $_SR_NN_ 0 -cell $_SR_NP_ 0 -cell $_SR_PN_ 0 -cell $_SR_PP_ 0 -cell $_DFF_PP0_ 0
+techmap -map hw/lib/techmap_dff.v -map +/techmap.v
+opt
+abc -g simple
+rename -enumerate
+clean
+write_verilog -noattr  hw/cores/riscvim/picorv32/netlist/clean_bespoke.v

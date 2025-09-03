@@ -1,7 +1,0 @@
-read_verilog -lib hw/processor/simcells.v  
-read_verilog hw/gateNetList/bespoke.v
-hierarchy -top picorv32
-opt_clean
-rename -enumerate
-clean
-write_verilog -noattr hw/gateNetList/clean_bespoke.v

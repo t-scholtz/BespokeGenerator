@@ -1,0 +1,5 @@
+# Create automatic tester after build step in make file
+
+# Clean up RISCIM and RISCI to also work with new setup and build structure
+
+# Import the Fuzzer tool and connect it to work with new setup

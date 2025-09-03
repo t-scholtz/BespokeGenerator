@@ -1,0 +1,10 @@
+read_verilog <rtl.v>
+synth -top <module>
+flatten
+dfflegalize -cell $_DFF_P_ 0 -cell $_DFF_N_ 0
+techmap -map hw/lib/techmap_dff.v -map +/techmap.v
+opt
+abc -g simple
+rename -enumerate
+clean
+write_verilog -noexpr -noattr -norename netlist.v

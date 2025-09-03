@@ -1,0 +1,24 @@
+# ----------------------------------------------------------------------
+# Generic Netlist Cleaning Script
+# Usage:
+#   yosys -s clean_netlist.ys
+# ----------------------------------------------------------------------
+
+# 1. Read the canonical library first
+read_verilog -lib ../lib/simcells.v
+
+# 2. Read your design netlist (any core)
+# Replace $CORE_V here with your core netlist
+read_verilog ../gateNetList/$CORE_V
+
+# 3. Set top module (can be parameterized)
+# Replace $TOP_MODULE with picorv32, darkRisc, Processor, etc.
+hierarchy -top $TOP_MODULE
+
+# 4. Optimization
+opt_clean
+rename -enumerate
+clean
+
+# 5. Write cleaned netlist
+write_verilog -noattr ../gateNetList/clean_$CORE_V

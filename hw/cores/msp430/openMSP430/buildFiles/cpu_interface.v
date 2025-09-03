@@ -1,0 +1,283 @@
+//----------------------------------------------------------------------------
+// MSP430 CPU Interface - Clean minimal version for external testbench
+// Connects openMSP430 core to RAM, ROM, and MMIO peripheral modules
+//----------------------------------------------------------------------------
+
+// Hard code duplicates of these values in this file as makes building with core and netlist easier
+// `ifdef OMSP_NO_INCLUDE
+// `else
+// `include "openMSP430_defines.v"
+// `endif
+
+`define PMEM_AWIDTH      15
+`define PMEM_SIZE     49152
+
+`define DMEM_AWIDTH       10
+`define DMEM_SIZE       2048
+
+`define PER_AWIDTH         8
+`define PER_SIZE         512
+
+`define PMEM_MSB   `PMEM_AWIDTH-1
+`define DMEM_MSB   `DMEM_AWIDTH-1
+`define PER_MSB    `PER_AWIDTH-1
+
+module cpu_interface #(
+    parameter CODE_FILE = "code.hex",
+    parameter INPUT_FILE = "input.hex", 
+    parameter OUTPUT_FILE = "out.txt",
+    parameter DUMP_FILE = "mem_dump.hex",
+    parameter VCD_FILE = "waveform.vcd",
+    parameter VERBOSE = 1
+)(
+    input  wire        clk,
+    input  wire        resetn,
+    output wire        cpu_trap
+);
+
+//============================================================================
+// Internal Signals
+//============================================================================
+
+// Clock and Reset
+wire               mclk;
+wire               aclk_en;
+wire               smclk_en;
+wire               puc_rst;
+
+// Data Memory interface
+wire [`DMEM_MSB:0] dmem_addr;
+wire               dmem_cen;
+wire        [15:0] dmem_din;
+wire         [1:0] dmem_wen;
+wire        [15:0] dmem_dout;
+
+// Program Memory interface
+wire [`PMEM_MSB:0] pmem_addr;
+wire               pmem_cen;
+wire        [15:0] pmem_din;
+wire         [1:0] pmem_wen;
+wire        [15:0] pmem_dout;
+
+// Peripheral interface
+wire  [13:0] per_addr;
+wire        [15:0] per_din;
+wire        [15:0] per_dout;
+wire         [1:0] per_we;
+wire               per_en;
+
+// Interrupts (tied off for minimal system)
+wire        [13:0] irq_acc;
+wire        [13:0] irq_in;
+
+// Debug interface (minimal)
+wire               dbg_freeze;
+wire               dbg_uart_txd;
+
+// MMIO trap signal
+wire               mmio_trap;
+
+//============================================================================
+// ROM (Program Memory)
+//============================================================================
+rom #(
+    .ADDR_MSB(`PMEM_MSB),
+    .MEM_SIZE(`PMEM_SIZE), 
+    .CODE_FILE(CODE_FILE)
+) pmem_0 (
+    // Outputs
+    .ram_dout    (pmem_dout),
+    
+    // Inputs
+    .ram_addr    (pmem_addr),
+    .ram_cen     (pmem_cen),
+    .ram_clk     (mclk),
+    .ram_din     (pmem_din),
+    .ram_wen     (pmem_wen)
+);
+
+//============================================================================
+// RAM (Data Memory)
+//============================================================================
+ram #(
+    .ADDR_MSB(`DMEM_MSB),
+    .MEM_SIZE(`DMEM_SIZE)
+) dmem_0 (
+    // Outputs
+    .ram_dout    (dmem_dout),
+    
+    // Inputs
+    .ram_addr    (dmem_addr),
+    .ram_cen     (dmem_cen),
+    .ram_clk     (mclk), 
+    .ram_din     (dmem_din),
+    .ram_wen     (dmem_wen)
+);
+
+//============================================================================
+// MMIO Peripheral
+//============================================================================
+mmio_peripheral #(
+    .INPUT_FILE  (INPUT_FILE),
+    .OUTPUT_FILE (OUTPUT_FILE),
+    .VERBOSE     (VERBOSE)
+) mmio_0 (
+    // Clock and reset
+    .mclk        (mclk),
+    .puc_rst     (puc_rst),
+    
+    // Peripheral interface
+    .per_addr    (per_addr),
+    .per_din     (per_din),
+    .per_dout    (per_dout),
+    .per_we      (per_we),
+    .per_en      (per_en),
+    
+    // Trap output
+    .cpu_trap    (mmio_trap)
+);
+
+//============================================================================
+// MSP430 CPU Core
+//============================================================================
+openMSP430 cpu_core (
+    // Clock and Reset outputs
+    .mclk         (mclk),              // Main system clock
+    .aclk_en      (aclk_en),           // ACLK enable
+    .smclk_en     (smclk_en),          // SMCLK enable
+    .puc_rst      (puc_rst),           // Main system reset
+    
+    // Program Memory interface
+    .pmem_addr    (pmem_addr),         // Program Memory address
+    .pmem_cen     (pmem_cen),          // Program Memory chip enable (low active)
+    .pmem_din     (pmem_din),          // Program Memory data input  
+    .pmem_wen     (pmem_wen),          // Program Memory write enable (low active)
+    .pmem_dout    (pmem_dout),         // Program Memory data output
+    
+    // Data Memory interface
+    .dmem_addr    (dmem_addr),         // Data Memory address
+    .dmem_cen     (dmem_cen),          // Data Memory chip enable (low active)
+    .dmem_din     (dmem_din),          // Data Memory data input
+    .dmem_wen     (dmem_wen),          // Data Memory write enable (low active)
+    .dmem_dout    (dmem_dout),         // Data Memory data output
+    
+    // Peripheral interface
+    .per_addr     (per_addr),          // Peripheral address
+    .per_din      (per_din),           // Peripheral data input
+    .per_we       (per_we),            // Peripheral write enable (high active)
+    .per_en       (per_en),            // Peripheral enable (high active)
+    .per_dout     (per_dout),          // Peripheral data output
+    
+    // Interrupt interface
+    .irq_acc      (irq_acc),           // Interrupt request accepted
+    .irq          (irq_in),            // Maskable interrupts
+    
+    // Debug interface
+    .dbg_freeze   (dbg_freeze),        // Freeze peripherals
+    .dbg_uart_txd (dbg_uart_txd),      // Debug UART TXD
+    
+    // Input clocks and control
+    .dco_clk      (clk),               // Fast oscillator (use external clock)
+    .lfxt_clk     (1'b0),              // Low frequency oscillator (tied off)
+    .reset_n      (resetn),            // Reset pin (low active)
+    .cpu_en       (1'b1),              // Enable CPU code execution
+    .dbg_en       (1'b0),              // Debug interface disabled
+    .dbg_uart_rxd (1'b1),              // Debug UART RXD (idle high)
+    .nmi          (1'b0)               // Non-maskable interrupt (tied off)
+);
+
+//============================================================================
+// System Control
+//============================================================================
+
+// No interrupts - tie interrupt inputs to zero
+assign irq_in = 14'h0000;
+
+// CPU trap detection (PC reaches 0xFFFF OR MMIO trap triggered)
+// Note: Using pmem_addr as substitute for inst_pc - timing may be slightly different
+assign cpu_trap = (pmem_addr == 16'hFFFF) || mmio_trap;
+
+//============================================================================
+// Generate Waveform
+//============================================================================
+initial begin
+    wait(resetn == 1);
+    $dumpfile(VCD_FILE);
+    $dumpvars(0, cpu_core);
+    $display("[%0t] Waveform dump started: %s", $time, VCD_FILE);
+end
+
+//============================================================================
+// Debug Section - Simplified Monitoring (without msp_debug signals)
+//============================================================================
+
+// Debug: Monitor Peripheral Access
+always @(posedge mclk) begin
+    if (per_en && VERBOSE) begin  // When peripheral bus is enabled
+        if (|per_we) begin  // Write operation
+            $display("[%0t] PERIPH WRITE: Addr=0x%04X, Data=0x%04X, WE=%b", 
+                     $time, per_addr, per_din, per_we);
+        end else begin  // Read operation
+            $display("[%0t] PERIPH READ:  Addr=0x%04X, Data=0x%04X", 
+                     $time, per_addr, per_dout);
+        end
+    end
+end
+
+// Debug: Monitor Basic Instruction Execution (simplified)
+always @(pmem_addr) begin
+    if (VERBOSE && !pmem_cen) begin  // Only when actually fetching from program memory
+        $display("[%0t] INSTRUCTION FETCH: PC=0x%04X, Inst=0x%04X", 
+                 $time, pmem_addr, pmem_dout);
+    end
+end
+
+// Debug: Monitor Interrupts
+always @(posedge mclk) begin
+    if (|irq_acc && VERBOSE) begin
+        $display("[%0t] INTERRUPT: Vector accepted=%b", $time, irq_acc);
+    end
+    if (|irq_in && ~|irq_acc && VERBOSE) begin
+        $display("[%0t] INTERRUPT: Vector pending=%b", $time, irq_in);
+    end
+end
+
+// Debug: Monitor Reset Events
+always @(posedge puc_rst) begin
+    if (VERBOSE) $display("[%0t] === RESET ASSERTED ===", $time);
+end
+
+always @(negedge puc_rst) begin
+    if (VERBOSE) $display("[%0t] === RESET RELEASED ===", $time);
+end
+
+// Debug: Monitor Program Counter Changes (simplified)
+reg [15:0] prev_pmem_addr;
+always @(posedge mclk) begin
+    if (pmem_addr != prev_pmem_addr && VERBOSE > 1 && !pmem_cen) begin
+        $display("[%0t] PC CHANGE: 0x%04X -> 0x%04X", $time, prev_pmem_addr, pmem_addr);
+        prev_pmem_addr = pmem_addr;
+    end
+end
+
+// Debug: Monitor Trap Conditions
+always @(posedge cpu_trap) begin
+    if (pmem_addr == 16'hFFFF) begin
+        $display("[%0t] === CPU TRAP: PC reached 0xFFFF ===", $time);
+    end
+    if (mmio_trap) begin
+        $display("[%0t] === CPU TRAP: MMIO trap triggered ===", $time);
+    end
+end
+
+// Debug: Cycle-by-cycle status (only if VERBOSE > 1 to reduce noise)
+always @(posedge mclk) begin
+    if (VERBOSE > 2) begin
+        $display("=== CYCLE DEBUG @ time %t ===", $time);
+        $display("CPU Status: reset=%b, mclk=%b", puc_rst, mclk);
+        $display("CLOCKS: aclk_en=%b, smclk_en=%b", aclk_en, smclk_en);
+        $display(""); // Empty line for readability
+    end
+end
+
+endmodule

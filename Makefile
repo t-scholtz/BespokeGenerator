@@ -1,135 +1,133 @@
-# === CONFIGURATION ===
-PICO		= hw/processor/picorv32
-DARK		= hw/processor/darkRisc
-CPU			= $(DARK)
-NETLIST     = hw/gateNetList/pico_gate_netlist
-override SRC ?= testFiles/finite/fib
-SRC_DIR := $(SRC)/source
-TEST_DIR := $(SRC)/tests
-SRC_FILES = $(wildcard $(SRC_DIR)/*.c)
-SRC_OBJS = $(patsubst $(SRC_DIR)/%.c, output/%.o, $(SRC_FILES))
-NAME 		:= $(basename $(notdir $(SRC)))
-MEMORY      = hw/processor/memory.v
-LIBRARY     = hw/processor/simcells.v
-TESTBENCH   = hw/processor/testbench.v
-LINKER      = buildFiles/linker.ld
-START		= buildFiles/start.S
-BASE		?= hw/gateNetList/base.v
-LIB         = buildFiles/lib.c
-LIBH        = buildFiles/lib.h
+# ----------- Configurable Parameters -----------
+ARCH ?= msp430
+CORE ?= openMSP430
 
-# === TARGET FILES ===	
-BESPOKE     ?= $(NETLIST)_bespoke.v
-SIM         = hw/processor/sim
-ELF         = output/source.elf
-HEX         = output/source.hex
-OBJ_START   = output/start.o
-OBJ_SRC     = output/source.o
-OBJ_LIB		= output/lib.o
+# ----------- Directories -----------
+TESTBENCH_DIR := hw/testbench
+ARCH_DIR := hw/cores/$(ARCH)
+CORE_DIR := $(ARCH_DIR)/$(CORE)
+BUILD_FILES_DIR := $(CORE_DIR)/buildFiles
+CORE_FILES_DIR := $(CORE_DIR)/coreFiles
+NETLIST_DIR := $(CORE_DIR)/netlist
+OUTPUT_DIR := output
+LIB_DIR := hw/lib
+SCRIPTS := scripts
 
-# === Ensure output directory exists ===
-$(shell mkdir -p output)
+# ----------- Common Files -----------
+TESTBENCH := $(TESTBENCH_DIR)/testbench.v
+CPU_INTERFACE := $(BUILD_FILES_DIR)/cpu_interface.v
+MEMORY_MODULE := $(BUILD_FILES_DIR)/memory.v
+NETLIST := $(NETLIST_DIR)/netlist.v
+SIMCELLS := $(LIB_DIR)/simcells.v
+NETLIST_GEN := $(BUILD_FILES_DIR)/gen_netlist.ys
+NETLIST_CLEAN := $(BUILD_FILES_DIR)/clean_netlist.ys
 
-# === Pass in test dir via SRC=testFiles/EmbeddedSensors/Div where Div contains source/ and tests/ === 
-test:
-	@if [ ! -d "$(SRC_DIR)" ]; then echo "Error: Source directory $(SRC_DIR) not found"; exit 1; fi
-	@if [ -z "$(SRC_FILES)" ]; then echo "Error: No C files found in $(SRC_DIR)"; exit 1; fi
-	@if [ ! -d "$(TEST_DIR)" ]; then echo "Error: Test directory $(TEST_DIR) not found"; exit 1; fi
-	@rm -rf output/*.hex output/*.o hw/processor/*.hex
-	@make compile 
-	@cp $(NETLIST).v hw/gateNetList/base.v 
+# ----------- Load Core-Specific Configuration -----------
+CONFIG_FILE := $(BUILD_FILES_DIR)/config.mk
+ifneq ($(wildcard $(CONFIG_FILE)),)
+    include $(CONFIG_FILE)
+    $(info Loading configuration from $(CONFIG_FILE))
+else
+    $(info No config.mk found for $(CORE), using defaults)
+    # Default fallback configuration
+    CORE_INCLUDE_DIRS ?= -I $(CORE_FILES_DIR) -I $(BUILD_FILES_DIR)
+    CORE_FILES ?= $(shell find $(CORE_FILES_DIR) -name "*.v" 2>/dev/null)
+    BUILD_FILES ?= $(shell find $(BUILD_FILES_DIR) -name "*.v" 2>/dev/null)
+	BIT_SIZE ?= 32
+endif
 
-# === Synthesize Gate-Level Netlist ===
-hardware: $(NETLIST).v
-	@cp $(NETLIST).v hw/gateNetList/base.v 
-	
-$(NETLIST).v: buildFiles/synth.ys
-	@yosys -s buildFiles/synth.ys
-	@bash scripts/clean_netList.sh $(NETLIST).v
-	@rm -f $(NETLIST).v.tmp
+# ----------- Default Configuration (Override Protection) -----------
+CORE_SIM_FLAGS ?= 
+CORE_DEFINES ?= 
 
-# === Run targets ===
-run_bespoke:
-	@make run BASE=hw/gateNetList/bespoke.v
+# ----------- Tools -----------
+SIM := iverilog
+VVP := vvp
+VVP_FLAGS :=
 
-run_netlist: 
-	@make run BASE=$(NETLIST).v
+# ----------- Output Files -----------
+CORE_VVP := $(OUTPUT_DIR)/core.vvp
+NET_VVP := $(OUTPUT_DIR)/netlist.vvp
 
-run_cpu: $(TESTBENCH) $(MEMORY) $(CPU).v
-	@rm -rf output/waveform.vcd output/memory_dump.hex
-	@iverilog -o $(SIM) $(TESTBENCH) $(MEMORY) $(CPU).v
-	@echo "Start time: $$(date)"
-	@vvp $(SIM)
-	@echo "End time: $$(date)"
+# ----------- Targets -----------
+.PHONY: all build test netlist clean debug list check
 
-run: $(TESTBENCH) $(MEMORY) $(LIBRARY) $(BASE)
-	@rm -rf output/waveform.vcd output/memory_dump.hex
-	@iverilog -o $(SIM) $(TESTBENCH) $(MEMORY) $(LIBRARY) $(BASE)
-	@echo "Start time: $$(date)"
-	@vvp $(SIM)
-	@echo "End time: $$(date)"
+all: rtl
 
-# === Synthesize bespoke version of processor based on wavefile in output ===
-bespoke:
-	@python3 scripts/snip.py
-	@yosys -s buildFiles/rebuild.ys
-	@bash scripts/clean_netList.sh hw/gateNetList/clean_bespoke.v
-	@mv hw/gateNetList/clean_bespoke.v hw/gateNetList/bespoke.v
-	@rm -rf hw/gateNetList/clean_bespoke.v
-	
-# === Compilation process ===
-compile: $(HEX)
-	@echo "Compiling $(NAME) with $(words $(SRC_FILES)) C files from $(SRC)"
+build: $(CORE_VVP) $(NET_VVP)
 
-# === Compile startup obj code ===
-$(OBJ_START): $(START)
-	@echo "Compiling startup code: $<"
-	@riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -c -o $@ $<
+# ----------- Build VPP Executables -----------
+$(CORE_VVP): $(TESTBENCH) $(CORE_FILES) $(BUILD_FILES) | $(OUTPUT_DIR)
+	@echo "Compiling $(CORE) RTL simulation"
+	@echo "Core files: $(words $(CORE_FILES)) files"
+	@echo "Build files: $(words $(BUILD_FILES)) files"
+	$(SIM) $(CORE_INCLUDE_DIRS) $(CORE_SIM_FLAGS) $(CORE_DEFINES) -o $@ $^
 
-# === Individual source file compilation rule ===
-$(SRC_OBJS): output/%.o: $(SRC_DIR)/%.c
-	@echo "Compiling source file: $<"
-	@riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -c -nostdlib -I buildFiles -o $@ $<
+$(NET_VVP): $(TESTBENCH) $(BUILD_FILES) $(NETLIST) $(SIMCELLS) | $(OUTPUT_DIR)
+	@echo "Compiling $(CORE) netlist simulation"
+	$(SIM) $(CORE_INCLUDE_DIRS) -o $@ $^
 
-# === Compile lib.c separately ===
-$(OBJ_LIB): $(LIB)
-	@echo "Compiling library: $<"
-	@riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -c -nostdlib -I buildFiles -o $@ $<
+# ----------- Build Netlist From RTL -----------
+$(NETLIST): $(CORE_FILES) $(NETLIST_GEN) | $(NETLIST_DIR)
+	@echo "Generating netlist from RTL"
+	yosys -s $(NETLIST_GEN)
+	@bash $(SCRIPTS)/clean_netlist.sh $(NETLIST)
 
-# === Link everything into ELF ===
-$(ELF): $(OBJ_START) $(OBJ_LIB) $(SRC_OBJS)
-	@echo "Linking ELF: $@"
-	@echo "Linking objects: $^"
-	@riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -nostdlib -T $(LINKER) -o $@ $^
+# ----------- Main Targets -----------
+rtl: $(CORE_VVP)
+	@echo "Running $(CORE) RTL simulation"
+	$(VVP) $(CORE_VVP) $(VVP_FLAGS)
 
-# === Convert ELF to HEX ===
-$(HEX): $(ELF)
-	@echo "Converting to HEX: $@"
-	@riscv-none-elf-objcopy -O verilog $< $@
-	@bash scripts/mem_format.sh $@
+netlist: $(NET_VVP)
+	@echo "Running $(CORE) netlist simulation"
+	$(VVP) $(NET_VVP) $(VVP_FLAGS)
 
-# === Clean Everything ===
-clean: clean_results clean_build
+clean:
+	@echo "Cleaning output directory"
+	@rm -rf $(OUTPUT_DIR)
 
-clean_build:
-	@rm -rf *.vcd *.elf *.hex *.o
-	@if [ -f $(NETLIST).v ]; then mv $(NETLIST).v $(NETLIST).tmp; fi
-	@rm -rf hw/processor/sim hw/gateNetList/*.v
-	@if [ -f $(NETLIST).tmp ]; then mv $(NETLIST).tmp $(NETLIST).v; fi
-	@rm -rf output/*
+# ----------- Misc -----------
+test: $(CORE_VVP) $(NET_VVP)
+	@python3 $(SCRIPTS)/tester.py $(CORE_VVP) $(NET_VVP) $(BIT_SIZE) --arch $(ARCH) --core $(CORE)
 
-clean_results:
-	@rm -rf output/* results
-	@mkdir -p output/data
+# Alternative: If you want to test only specific programs
+test-filter: $(CORE_VVP) $(NET_VVP)
+	@python3 $(SCRIPTS)/tester.py $(CORE_VVP) $(NET_VVP) $(BIT_SIZE) --arch $(ARCH) --core $(CORE) --filter $(FILTER)
 
-# Debug target to show variables
+# Example usage:
+# make test ARCH=msp430 CORE=openMSP430
+# make test-filter ARCH=msp430 CORE=openMSP430 FILTER=ALU
+
+$(OUTPUT_DIR):
+	@mkdir -p $(OUTPUT_DIR)
+
+$(NETLIST_DIR):
+	@mkdir -p $(NETLIST_DIR)
+
+# ----------- Debug and Information -----------
 debug:
-	@echo "SRC: $(SRC)"
-	@echo "SRC_DIR: $(SRC_DIR)"
-	@echo "SRC_FILES: $(SRC_FILES)"
-	@echo "SRC_OBJS: $(SRC_OBJS)"
-	@echo "NAME: $(NAME)"
-	@echo "Checking directory: ls -la $(SRC_DIR)/"
-	@ls -la $(SRC_DIR)/ 2>/dev/null || echo "Directory $(SRC_DIR) does not exist"
+	make list
+	make check
 
-.PHONY: test hardware run_bespoke run_netlist run_cpu run bespoke compile clean clean_build clean_results debug
+list:
+	@echo "Available cores:"
+	@find hw/cores -mindepth 2 -maxdepth 2 -type d ! -name ".*" | \
+	 sed 's|hw/cores/\([^/]*\)/\(.*\)|  ARCH=\1 CORE=\2|' | sort
+
+check:
+	@echo "Checking $(ARCH)/$(CORE) core structure..."
+	@errors=0; \
+	if [ ! -d "$(CORE_DIR)" ]; then echo "✗ Core directory $(CORE_DIR) missing"; errors=$$((errors+1)); fi; \
+	if [ ! -d "$(BUILD_FILES_DIR)" ]; then echo "✗ Build files directory $(BUILD_FILES_DIR) missing"; errors=$$((errors+1)); fi; \
+	if [ ! -d "$(CORE_FILES_DIR)" ]; then echo "✗ Core files directory $(CORE_FILES_DIR) missing"; errors=$$((errors+1)); fi; \
+	if [ ! -f "$(CPU_INTERFACE)" ]; then echo "✗ CPU interface $(CPU_INTERFACE) missing"; errors=$$((errors+1)); fi; \
+	if [ ! -f "$(MEMORY_MODULE)" ]; then echo "✗ Memory module $(MEMORY_MODULE) missing"; errors=$$((errors+1)); fi; \
+	if [ ! -f "$(TESTBENCH)" ]; then echo "✗ Testbench $(TESTBENCH) missing"; errors=$$((errors+1)); fi; \
+	if [ $$errors -eq 0 ]; then \
+		echo "✓ All required files found for $(ARCH)/$(CORE)"; \
+		echo "✓ Core files: $(words $(CORE_FILES)) found"; \
+		echo "✓ Build files: $(words $(BUILD_FILES)) found"; \
+	else \
+		echo "✗ Found $$errors error(s)"; \
+		exit 1; \
+	fi
