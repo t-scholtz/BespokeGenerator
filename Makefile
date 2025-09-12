@@ -21,6 +21,9 @@ NETLIST := $(NETLIST_DIR)/netlist.v
 SIMCELLS := $(LIB_DIR)/simcells.v
 NETLIST_GEN := $(BUILD_FILES_DIR)/gen_netlist.ys
 NETLIST_CLEAN := $(BUILD_FILES_DIR)/clean_netlist.ys
+BESPOKE := $(NETLIST_DIR)/bespoke.v
+CLEAN_BESPOKE := $(NETLIST_DIR)/clean_bespoke.v
+WAVEFORM := output/waveform.vcd
 
 # ----------- Load Core-Specific Configuration -----------
 CONFIG_FILE := $(BUILD_FILES_DIR)/config.mk
@@ -46,8 +49,9 @@ VVP := vvp
 VVP_FLAGS :=
 
 # ----------- Output Files -----------
-CORE_VVP := $(OUTPUT_DIR)/core.vvp
-NET_VVP := $(OUTPUT_DIR)/netlist.vvp
+CORE_VVP := $(OUTPUT_DIR)/$(CORE)_core.vvp
+NET_VVP := $(OUTPUT_DIR)/$(CORE)_netlist.vvp
+BESPOKE_VPP := $(OUTPUT_DIR)/$(CORE)_bespoke.vvp
 
 # ----------- Targets -----------
 .PHONY: all build test netlist clean debug list check
@@ -57,13 +61,19 @@ all: rtl
 build: $(CORE_VVP) $(NET_VVP)
 
 # ----------- Build VPP Executables -----------
+core: $(CORE_VVP)
 $(CORE_VVP): $(TESTBENCH) $(CORE_FILES) $(BUILD_FILES) | $(OUTPUT_DIR)
 	@echo "Compiling $(CORE) RTL simulation"
 	@echo "Core files: $(words $(CORE_FILES)) files"
 	@echo "Build files: $(words $(BUILD_FILES)) files"
 	$(SIM) $(CORE_INCLUDE_DIRS) $(CORE_SIM_FLAGS) $(CORE_DEFINES) -o $@ $^
 
+net: $(NET_VVP)
 $(NET_VVP): $(TESTBENCH) $(BUILD_FILES) $(NETLIST) $(SIMCELLS) | $(OUTPUT_DIR)
+	@echo "Compiling $(CORE) netlist simulation"
+	$(SIM) $(CORE_INCLUDE_DIRS) -o $@ $^
+
+$(BESPOKE_VPP): $(TESTBENCH) $(BUILD_FILES) $(BESPOKE) $(SIMCELLS) | $(OUTPUT_DIR)
 	@echo "Compiling $(CORE) netlist simulation"
 	$(SIM) $(CORE_INCLUDE_DIRS) -o $@ $^
 
@@ -71,7 +81,7 @@ $(NET_VVP): $(TESTBENCH) $(BUILD_FILES) $(NETLIST) $(SIMCELLS) | $(OUTPUT_DIR)
 $(NETLIST): $(CORE_FILES) $(NETLIST_GEN) | $(NETLIST_DIR)
 	@echo "Generating netlist from RTL"
 	yosys -s $(NETLIST_GEN)
-	@bash $(SCRIPTS)/clean_netlist.sh $(NETLIST)
+	@bash $(SCRIPTS)/clean_netList.sh $(NETLIST)
 
 # ----------- Main Targets -----------
 rtl: $(CORE_VVP)
@@ -81,6 +91,15 @@ rtl: $(CORE_VVP)
 netlist: $(NET_VVP)
 	@echo "Running $(CORE) netlist simulation"
 	$(VVP) $(NET_VVP) $(VVP_FLAGS)
+
+bespoke: $(BESPOKE_VPP)
+	@echo "Running $(CORE) bespoke simulation"
+	$(VVP) $(BESPOKE_VPP) $(VVP_FLAGS)
+
+clean_bespoke: $(NETLIST) $(WAVEFORM)
+	yosys -s $(NETLIST_CLEAN)
+	mv $(CLEAN_BESPOKE) $(BESPOKE)
+	bash $(SCRIPTS)/clean_netList.sh $(BESPOKE)
 
 clean:
 	@echo "Cleaning output directory"

@@ -3,3 +3,11 @@
 # Clean up RISCIM and RISCI to also work with new setup and build structure
 
 # Import the Fuzzer tool and connect it to work with new setup
+
+#Start
+LOAD A from MMIO
+LOAD B from MMIO
+ADD (A+B -> result)
+STORE result
+OR (A|B -> result)
+STORE result

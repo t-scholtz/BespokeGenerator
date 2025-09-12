@@ -21,6 +21,10 @@ export PninATH="/root/.local/xPacks/@xpack-dev-tools/riscv-none-elf-gcc/14.2.0-3
 elf_dump: *.elf
 	riscv-none-elf-objdump -d -s output/*.elf
 
+
+riscv-none-elf-objcopy -O verilog output.elf output.hex
+
+
 # === Compile asmbelly file into code ===
 asm: source.s
 	riscv-none-elf-as -march=rv32im -o source.o source.s
@@ -37,3 +41,28 @@ cmake --build build-riscv -j`nproc` --target "sha256;ALU;BinSearch;Div;InSort;in
 rm -rf build-msp430
 cmake . -B build-msp430 -DARCH=msp430 [-DNO_PRINT]
 cmake --build build-msp430 -j`nproc` --target "sha256;ALU;BinSearch;Div;InSort;intAVG;Mult;rle;Tea8;tHold"
+
+
+
+UNLOAD KVM
+sudo modprobe -r kvm_intel   # for Intel CPUs
+sudo modprobe -r kvm_amd     # for AMD CPUs
+sudo modprobe -r kvm
+
+echo "blacklist kvm" | sudo tee /etc/modprobe.d/disable-kvm.conf
+echo "blacklist kvm_intel" | sudo tee -a /etc/modprobe.d/disable-kvm.conf
+echo "blacklist kvm_amd" | sudo tee -a /etc/modprobe.d/disable-kvm.conf
+
+
+
+RELOAD KVM
+sudo rm /etc/modprobe.d/disable-kvm.conf
+sudo reboot
+
+
+sudo modprobe kvm
+sudo modprobe kvm_intel   # or kvm_amd
+
+
+yosys -p "read_verilog simcells.v; read_verilog netlist.v; synth -top simple_cpu; show -format dot -prefix mydesign"
+dot -Tpng flat_gates.dot -o flat.png

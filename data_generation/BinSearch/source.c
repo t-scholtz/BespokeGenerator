@@ -19,6 +19,9 @@ void sort_array(int arr[], int n) {
     }
 }
 
+
+
+
 // Iterative binary search function
 int binary_search(int arr[], int low, int high, int x) {
     while (low <= high) {

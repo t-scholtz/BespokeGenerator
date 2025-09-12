@@ -80,23 +80,8 @@ module cpu_interface #(
         if (resetn && !reset_done) begin
             reset_done <= 1;
             if (VERBOSE) $display("[CPU_IF] Reset completed, preparing VCD dump");
-        end
-
-        // Start VCD dumping one cycle after reset is complete
-        if (reset_done && !dump_started) begin
-            dump_started <= 1;
             $dumpfile(VCD_FILE);
             $dumpvars(0, cpu_interface); // Dump all signals in this module hierarchy
-            if (VERBOSE) $display("[CPU_IF] VCD dump started: %s", DUMP_FILE);
-        end
-    end
-
-    // Reset logic for dump control
-    always @(negedge resetn) begin
-        if (!resetn) begin
-            reset_done <= 0;
-            dump_started <= 0;
-            if (VERBOSE) $display("[CPU_IF] Reset asserted, VCD dump will start after reset release");
         end
     end
 

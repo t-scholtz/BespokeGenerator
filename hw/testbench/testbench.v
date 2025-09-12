@@ -4,7 +4,7 @@ module testbench;
     // =============================================================================
     // Configuration Parameters
     // =============================================================================
-    parameter MAX_CYCLES = 900000;
+    parameter MAX_CYCLES = 1000;
     parameter CLOCK_PERIOD = 10;       // 100 MHz
     parameter VERBOSE = 1;             // Set to 1 for detailed debug
 

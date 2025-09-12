@@ -28,7 +28,7 @@ module cpu_interface #(
     parameter OUTPUT_FILE = "out.txt",
     parameter DUMP_FILE = "mem_dump.hex",
     parameter VCD_FILE = "waveform.vcd",
-    parameter VERBOSE = 1
+    parameter VERBOSE = 0
 )(
     input  wire        clk,
     input  wire        resetn,

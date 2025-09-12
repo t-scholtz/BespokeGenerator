@@ -1,0 +1,17 @@
+// Simple loop program: Read MMIO -> ADD -> OR -> Store -> Loop
+        memory[0]  = {3'b000, 1'b0, 4'd15};   // LOAD A from top 4 bits of MMIO[15]
+        memory[1]  = {3'b000, 1'b1, 4'd15};   // LOAD B from bottom 4 bits of MMIO[15]
+        memory[2]  = {3'b010, 1'b0, 4'd0};    // ADD (A+B -> result)
+        memory[3]  = {3'b001, 1'b0, 4'd10};   // STORE result to top 4 bits of mem[10]
+        memory[4]  = {3'b011, 1'b1, 4'd0};    // OR (A|B -> result)
+        memory[5]  = {3'b001, 1'b1, 4'd10};   // STORE result to bottom 4 bits of mem[10]
+        memory[6]  = {3'b101, 1'b0, 4'd0};    // JMP back to address 0 (loop)
+        memory[7]  = {3'b000, 1'b0, 4'd0};    // NOP
+        memory[8]  = {3'b000, 1'b0, 4'd0};    // NOP
+        memory[9]  = {3'b000, 1'b0, 4'd0};    // NOP
+        memory[10] = 8'b00000000;             // Storage location for results
+        memory[11] = 8'b00000000;             // Storage location
+        memory[12] = 8'b00000000;             // Storage location
+        memory[13] = 8'b00000000;             // Storage location
+        memory[14] = 8'b00000000;             // Storage location
+        // Address 15 is MMIO - handled separately

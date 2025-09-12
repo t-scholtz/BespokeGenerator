@@ -1,0 +1,10 @@
+read_verilog simpleCore.v
+synth -top simple_cpu
+flatten
+dfflegalize -cell $_DFF_P_ 0 -cell $_DFF_N_ 0 -cell $_SR_NN_ 0 -cell $_SR_NP_ 0 -cell $_SR_PN_ 0 -cell $_SR_PP_ 0 -cell $_DFF_PP0_ 0
+techmap -map techmap_dff.v -map +/techmap.v
+opt
+abc -g simple
+rename -enumerate
+clean
+write_verilog -noexpr -noattr -norename netlist.v

@@ -1,4 +1,4 @@
-read_verilog -lib ../../lib/simcells.v
+read_verilog hw/lib/simcells.v
 read_verilog hw/cores/msp430/openMSP430/netlist/bespoke.v
 synth -top openMSP430
 flatten
@@ -8,4 +8,4 @@ opt
 abc -g simple
 rename -enumerate
 clean
-write_verilog -noattr hw/cores/msp430/openMSP430/netlist/clean_bespoke.v
+write_verilog -noexpr -noattr -norename hw/cores/msp430/openMSP430/netlist/clean_bespoke.v

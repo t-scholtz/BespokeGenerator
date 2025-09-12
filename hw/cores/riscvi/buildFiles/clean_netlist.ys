@@ -1,7 +1,0 @@
-read_verilog -lib ../../lib/simcells.v
-read_verilog bespoke.v
-hierarchy -top darkriscv
-opt_clean
-rename -enumerate
-clean
-write_verilog -noattr clean_bespoke.v

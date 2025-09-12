@@ -1,0 +1,10 @@
+0: LOAD A from MMIO[15]           // A = X (unknown)
+1: LOAD B from MMIO[15]           // B = X (unknown)  
+2: ADD A+B -> result              // result = X + X = X
+3: LOAD A from MMIO[15] (new)     // A = X (new unknown value)
+4: BRANCH if A == result, goto 8  // *** PROBLEM: X == X = X ***
+5: OR A|B -> result               // ELSE path: OR operation
+6: STORE result to mem[10] top    
+7: JMP to end
+8: AND A&B -> result              // IF path: AND operation  
+9: STORE result to mem[10] bottom

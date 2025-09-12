@@ -109,7 +109,7 @@ module memory #(
                 error_count = error_count + 1;
                 result = 32'hxxxxxxxx;
             end
-            
+            $display("[MEM] Read 0x%08X from 0x%08X", addr, result);
             read_word = result;
         end
     endfunction
