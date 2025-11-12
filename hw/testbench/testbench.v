@@ -4,9 +4,9 @@ module testbench;
     // =============================================================================
     // Configuration Parameters
     // =============================================================================
-    parameter MAX_CYCLES = 1000;
+    parameter MAX_CYCLES = 400000;
     parameter CLOCK_PERIOD = 10;       // 100 MHz
-    parameter VERBOSE = 1;             // Set to 1 for detailed debug
+    parameter VERBOSE = 2;             // Set to 1 for detailed debug
 
     // File parameters - passed to cpu_interface
     parameter CODE_FILE = "hw/testbench/code.hex";
@@ -38,6 +38,7 @@ module testbench;
     // =============================================================================
     wire [31:0] cpu_pc;
     wire        cpu_trap;
+    wire        stall;
 
     cpu_interface #(
         .CODE_FILE(CODE_FILE),
@@ -49,7 +50,8 @@ module testbench;
     ) cpu_inst (
         .clk(clk),
         .resetn(resetn),
-        .cpu_trap(cpu_trap)
+        .cpu_trap(cpu_trap),
+        .stall(stall)
     );
 
     // =============================================================================
@@ -65,6 +67,8 @@ module testbench;
             // Check for termination
             if (cpu_trap) begin
                 finish_test("PASS - CPU trapped normally");
+            end else if (stall) begin
+                finish_test("Srall Detected - Ended sim early");
             end else if (cycle_count >= MAX_CYCLES) begin
                 finish_test("TIMEOUT - Max cycles reached");
             end

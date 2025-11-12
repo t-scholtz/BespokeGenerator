@@ -1,0 +1,29 @@
+//convert elf to asm
+riscv-none-elf-objdump -d output/source.elf
+
+//convert asm to hex
+riscv-none-elf-as -march=rv32im -o source.o source.s
+riscv-none-elf-ld -T firmware/linker.ld -o firmware.elf source.o
+
+
+//build and run
+iverilog -o sim testbench.v memory.v simcells.v picorv32_gatelevel.v 
+vvp sim
+
+
+iverilog -o processor/sim processor/testbench.v processor/memory.v processor/simcells.v results/all_input/bespoke_v1.v
+vvp processor/sim
+
+
+export PATH="/root/.local/xPacks/@xpack-dev-tools/riscv-none-elf-gcc/14.2.0-3.1/.content/bin:$PATH"
+
+# === dump elf contents ===
+elf_dump: *.elf
+	riscv-none-elf-objdump -d -s output/*.elf
+
+# === Compile asmbelly file into code ===
+asm: source.s
+	riscv-none-elf-as -march=rv32im -o source.o source.s
+	riscv-none-elf-ld -T firmware/linker.ld -o firmware.elf source.o
+	riscv-none-elf-objcopy -O verilog  firmware.elf source.hex
+	bash scripts/mem_format.sh source.hex 

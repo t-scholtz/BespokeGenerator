@@ -1,36 +1,37 @@
-// Unified Memory Module with Debug Support - Pure Verilog
+// Unified Memory Module with Debug Support and Stall Detection - Pure Verilog
 module memory #(
     parameter MEM_SIZE = 512*1024,         // Memory size in bytes
     parameter CODE_FILE = "code.hex",      // Instructions and data
     parameter INPUT_FILE = "input.hex",    // Runtime input values
     parameter OUTPUT_FILE = "output.hex",  // Output log
     parameter DUMP_FILE = "memory_dump.hex", // Memory dump
-    parameter VERBOSE = 0                  // Debug verbosity level (0=off, 1=basic, 2=detailed)
+    parameter VERBOSE = 0,                 // Debug verbosity level (0=off, 1=basic, 2=detailed)
+    parameter IDLE_TIMEOUT = 100           // Cycles without memory operation before stall detection
 )(
     input  wire        clk,
     input  wire        resetn,
-
     // Unified Bus Interface
     input  wire        valid,
     input  wire [31:0] addr,
     input  wire [31:0] wdata,
     input  wire [3:0]  wstrb,
     output reg  [31:0] rdata,
-    output reg         ready
+    output reg         ready,
+    // Stall detection output
+    output reg         stall_detected
 );
-
     // Memory array
     reg [7:0] mem [0:MEM_SIZE-1];
-
+    
     // MMIO addresses
     localparam MMIO_LOAD  = 32'h40000000;
     localparam MMIO_WRITE = 32'h40000004;
-
+    
     // File I/O
     integer input_file, output_file;
     reg input_eof = 0;
     reg input_file_opened = 0;
-
+    
     // Debug counters and tracking
     integer cycle_count = 0;
     integer total_reads = 0;
@@ -44,7 +45,42 @@ module memory #(
     reg [31:0] prev_addr = 0;
     reg [3:0] prev_wstrb = 0;
     integer i;
-
+    
+    // ====== STALL DETECTION LOGIC ======
+    integer idle_counter = 0;
+    
+    // Stall detection: Trigger if no memory operation for IDLE_TIMEOUT cycles
+    always @(posedge clk or negedge resetn) begin
+        if (!resetn) begin
+            idle_counter <= 0;
+            stall_detected <= 0;
+        end else begin
+            // Check if there's a valid memory transaction
+            if (valid && !ready) begin
+                // Reset idle counter on any memory operation
+                idle_counter <= 0;
+            end else begin
+                // Increment idle counter when no memory operation
+                idle_counter <= idle_counter + 1;
+                
+                // Check if we've exceeded the timeout
+                if (idle_counter >= IDLE_TIMEOUT) begin
+                    // STALL DETECTED!
+                    stall_detected <= 1;
+                    $display("\n===============================================");
+                    $display("*** STALL DETECTED @ cycle %0d ***", cycle_count);
+                    $display("*** No memory operation for %0d cycles ***", IDLE_TIMEOUT);
+                    $display("*** Possible CPU hang or infinite internal loop ***");
+                    $display("===============================================\n");
+                    
+                    // Print stats before ending
+                    print_stats();
+                end
+            end
+        end
+    end
+    // ====== END STALL DETECTION LOGIC ======
+    
     // Initialize memory
     initial begin
         // Initialize entire memory to zeros
@@ -63,7 +99,7 @@ module memory #(
             output_file = $fopen(OUTPUT_FILE, "w");
             if (output_file) $fclose(output_file);
         end
-
+        
         // Try to open runtime input file
         if (INPUT_FILE != "") begin
             input_file = $fopen(INPUT_FILE, "r");
@@ -75,45 +111,7 @@ module memory #(
             input_eof = 1;
         end
     end
-
-    // Memory read function with debug
-    function [31:0] read_word;
-        input [31:0] addr;
-        reg [31:0] result;
-        begin
-            if (addr == MMIO_LOAD) begin
-                result = load_input(1'b0);
-                mmio_reads = mmio_reads + 1;
-                if (VERBOSE) $display("[MEM] MMIO READ @ 0x%08X = 0x%08X (cycle %0d)", 
-                                         addr, result, cycle_count);
-            end else if (addr + 3 < MEM_SIZE) begin
-                result = {mem[addr+3], mem[addr+2], mem[addr+1], mem[addr]};
-                total_reads = total_reads + 1;
-                
-                if (VERBOSE >= 2) begin
-                    $display("[MEM] READ @ 0x%08X = 0x%08X (cycle %0d)", addr, result, cycle_count);
-                end
-                
-                // Check for back-to-back reads to same location
-                if (prev_valid && prev_addr == addr && prev_wstrb == 0 && VERBOSE >= 2) begin
-                    $display("[MEM] Back-to-back reads @ 0x%08X", addr);
-                end
-                
-                // Check for suspicious address patterns
-                if (addr >= 32'h80000000 && VERBOSE >= 1) begin
-                    $display("[MEM] WARNING: High address read @ 0x%08X", addr);
-                end
-                
-            end else begin
-                $display("**Memory read error: addr=0x%08X (out of bounds, max=0x%08X)", addr, MEM_SIZE-4);
-                error_count = error_count + 1;
-                result = 32'hxxxxxxxx;
-            end
-            $display("[MEM] Read 0x%08X from 0x%08X", addr, result);
-            read_word = result;
-        end
-    endfunction
-
+    
     // Memory write task with debug
     task write_word;
         input [31:0] addr;
@@ -154,7 +152,7 @@ module memory #(
             end
         end
     endtask
-
+    
     // Load next input value
     function [31:0] load_input;
         input dummy;
@@ -165,20 +163,20 @@ module memory #(
                 r = $fscanf(input_file, "%h", val);
                 if (r == 1) begin
                     load_input = val;
-                    if (VERBOSE) $display("[MEM] Input loaded: 0x%08X", val);
+                    if (VERBOSE) $display("[MEM] MMIO Input loaded: 0x%08X", val);
                 end else begin
                     input_eof = 1;
                     $fclose(input_file);
                     input_file_opened = 0;
                     load_input = 32'hxxxxxxxx;
-                    if (VERBOSE) $display("[MEM] Input file EOF reached");
+                    if (VERBOSE) $display("[MEM] MMIO Input file EOF reached");
                 end
             end else begin
                 load_input = 32'hxxxxxxxx;
             end
         end
     endfunction
-
+    
     // Log output value
     task log_output;
         input [31:0] value;
@@ -193,7 +191,7 @@ module memory #(
             if (VERBOSE) $display("[MEM] Output logged: 0x%08X", value);
         end
     endtask
-
+    
     // Memory dump
     task dump_memory;
         integer f, i;
@@ -211,7 +209,7 @@ module memory #(
             end
         end
     endtask
-
+    
     // Debug statistics
     task print_stats;
         begin
@@ -224,7 +222,7 @@ module memory #(
             $display("=====================================");
         end
     endtask
-
+    
     // Track cycle count and previous transaction state
     always @(posedge clk) begin
         if (resetn) begin
@@ -241,7 +239,7 @@ module memory #(
             end
         end
     end
-
+    
     // Main memory logic
     always @(posedge clk or negedge resetn) begin
         if (!resetn) begin
@@ -251,11 +249,14 @@ module memory #(
             
             if (VERBOSE >= 1) $display("[MEM] Reset completed");
         end else begin
+            cycle_count <= cycle_count + 1;
+            ready <= 0;
+            
             // Unified bus transaction
             if (valid && !ready) begin
-                if (VERBOSE >= 2) $display("[MEM] Transaction start @ 0x%08X %s (cycle %0d)", 
-                                         addr, |wstrb ? "WRITE" : "READ", cycle_count);
-                
+                if (VERBOSE >= 2) $display("[MEM] Transaction start @ 0x%08X %s (cycle %0d)",  
+                                          addr, |wstrb ? "WRITE" : "READ", cycle_count);
+              
                 // Check for potentially problematic addresses
                 if (addr[1:0] != 2'b00 && VERBOSE >= 1) begin
                     $display("[MEM] WARNING: Unaligned access @ 0x%08X", addr);
@@ -272,8 +273,12 @@ module memory #(
                     if (VERBOSE >= 2) $display("[MEM] Write completed");
                 end else begin
                     // Read operation
-                    rdata <= read_word(addr);
-                    if (VERBOSE >= 2) $display("[MEM] Read completed: 0x%08X", read_word(addr));
+                    rdata <= {mem[addr+3], mem[addr+2], mem[addr+1], mem[addr]};
+                    if (addr == MMIO_LOAD) begin 
+                        rdata <= load_input(1'b0);
+                        mmio_reads <= mmio_reads + 1;
+                    end
+                    total_reads <= total_reads + 1;
                 end
                 ready <= 1;
             end else begin
@@ -281,5 +286,4 @@ module memory #(
             end
         end
     end
-
 endmodule

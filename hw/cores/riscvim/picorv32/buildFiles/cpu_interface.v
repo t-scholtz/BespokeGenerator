@@ -10,7 +10,8 @@ module cpu_interface #(
 )(
     input  wire        clk,
     input  wire        resetn,
-    output wire        cpu_trap
+    output wire        cpu_trap,
+    output wire        stall
 );
 
     // Internal core signals
@@ -22,6 +23,7 @@ module cpu_interface #(
     wire [31:0] core_mem_rdata;
     wire        core_mem_ready;
     wire        core_trap;
+    wire        stall_detected;
 
     // VCD dump control
     reg reset_done = 0;
@@ -29,6 +31,7 @@ module cpu_interface #(
 
     // Connect CPU trap output
     assign cpu_trap = core_trap;
+    assign stall = stall_detected;
 
     // Instantiate your core
     picorv32 cpu_core (
@@ -71,7 +74,8 @@ module cpu_interface #(
         .wdata(core_mem_wdata),
         .wstrb(core_mem_wstrb),
         .rdata(core_mem_rdata),
-        .ready(core_mem_ready)
+        .ready(core_mem_ready),
+        .stall_detected(stall_detected)
     );
 
     // VCD dump control logic

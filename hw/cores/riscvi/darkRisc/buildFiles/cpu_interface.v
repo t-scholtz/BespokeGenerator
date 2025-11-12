@@ -10,7 +10,8 @@ module cpu_interface #(
 )(
     input wire clk,
     input wire resetn,
-    output wire cpu_trap
+    output wire cpu_trap,
+    output wire stall
 );
 
 // Internal core signals
@@ -33,6 +34,7 @@ wire core_drd;   // data read
 wire core_dwr;   // data write  
 wire core_ddreq; // data request
 wire core_ddack; // data acknowledge
+wire stall_detected;
 
 wire core_berr;
 wire [3:0] core_debug;
@@ -71,6 +73,8 @@ assign core_ddack = dmem_ready;
 
 // Bus error handling (no errors for now)
 assign core_berr = 1'b0;
+
+assign stall = stall_detected;
 
 // Instantiate DarkRISCV core
 darkriscv cpu_core (
@@ -124,20 +128,21 @@ memory #(
     .dwdata(dmem_wdata),
     .dwstrb(dmem_wstrb),
     .drdata(dmem_rdata),
-    .dready(dmem_ready)
+    .dready(dmem_ready),
+    .stall_detected(stall_detected)
 );
 
 // VCD dump control logic
 always @(posedge clk) begin
     // Track when reset is complete
     if (resetn && !reset_done) begin
-        reset_done <= 1;
+        reset_done = 1;
         if (VERBOSE) $display("[CPU_IF] Reset completed, preparing VCD dump");
     end
     
     // Start VCD dumping one cycle after reset is complete
     if (reset_done && !dump_started) begin
-        dump_started <= 1;
+        dump_started = 1;
         $dumpfile(VCD_FILE);
         $dumpvars(0, cpu_interface); // Dump all signals in this module hierarchy
         if (VERBOSE) $display("[CPU_IF] VCD dump started: %s", VCD_FILE);

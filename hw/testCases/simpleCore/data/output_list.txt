@@ -1,4 +1,0 @@
-mem_addr : ['mem_addr[0]', 'mem_addr[1]', 'mem_addr[2]', 'mem_addr[3]']
-mem_data_in : ['mem_data_in[0]', 'mem_data_in[1]', 'mem_data_in[2]', 'mem_data_in[3]', 'mem_data_in[4]']
-mem_write_enable : ['mem_write_enable']
-trap : ['trap']

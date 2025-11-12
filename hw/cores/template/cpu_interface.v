@@ -11,7 +11,8 @@ module cpu_interface #(
     input  wire        clk,
     input  wire        resetn,
     output wire [31:0] cpu_pc,
-    output wire        cpu_trap
+    output wire        cpu_trap,
+    output wire        stall
 );
 
     // =============================================================================
