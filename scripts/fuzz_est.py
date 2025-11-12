@@ -11,6 +11,7 @@ import traceback
 import subprocess
 import random
 
+
 # Configuration
 DIR = "fuzz_bespoke_gen/tests"
 RESULTS_DIR = "fuzz_bespoke_gen/results"
@@ -21,6 +22,9 @@ INPUT_HEX_PATH = "hw/testbench/input.hex"
 INPUT_FILES = "fuzz_bespoke_gen/input"
 BESPOKE_PROCESSORS_DIR = "hw/processors"
 BITS = 32
+TEST_NUM = 100
+PROGRESSION = True  # Choose if want intermediate steps produced into netlists
+PROGRESSION_RATE = 5  # Generate bespoke every N inputs (1 = every input, 5 = every 5th input)
 
 # Global variables
 arch = "msp430"
@@ -61,6 +65,9 @@ def setup_environment():
     global original_gate_count
     original_gate_count = read_gate_count("fuzz_bespoke_gen/temp/org_gate_count.txt")
     print(f"Starting gate count: {original_gate_count}")
+    print(f"Progression mode: {'Enabled' if PROGRESSION else 'Disabled'}")
+    if PROGRESSION:
+        print(f"Progression rate: Generate bespoke every {PROGRESSION_RATE} input(s)")
 
 def check_test_finished():
     
@@ -218,18 +225,19 @@ def run_single_test(test_name, test_dir):
     
     if not input_files:
         print(f"WARNING: No input files found in {INPUT_FILES}")
-        print(f"Genering intput")
-        os.makedirs(INPUT_FILES)
+        print(f"Generating input")
+        os.makedirs(INPUT_FILES, exist_ok=True)
         # Generate test files
-        for i in range(100):
+        for i in range(TEST_NUM):
             filepath = os.path.join(INPUT_FILES, f"Test_{i}.txt")
             with open(filepath, "w") as f:
                 for _ in range(400):
                     max_val = (1 << BITS) - 1
                     rand_float = random.random()
-                    weighted_float = rand_float ** 4  # increase weighitng for lower values
+                    weighted_float = rand_float ** 4  # increase weighting for lower values
                     weighted_value = int(weighted_float * max_val)
                     f.write(f"{weighted_value:0{BITS//4}X}\n")
+        input_files = get_input_files(INPUT_FILES)
         
     num_runs = len(input_files)
     print(f"  Found {num_runs} input files for fuzzing")
@@ -288,6 +296,8 @@ def run_single_test(test_name, test_dir):
     gate_count = [["Version", "Gate Count"]] 
     gate_count.append(["0", original_gate_count])
 
+    bespokes_generated = 0
+    
     for i, vcd_file in enumerate(vcd_files):
         print(f"\n--- Processing VCD file {i+1}/{len(vcd_files)}: {os.path.basename(vcd_file)} ---")
         
@@ -299,28 +309,46 @@ def run_single_test(test_name, test_dir):
         processor.all_change_lists.append(change_list_for_this_vcd.copy())
         
         processor.change_list = processor.merge_change_lists(processor.change_list, change_list_for_this_vcd)
-        processor.generate_optimized_netlist(base,bespoke)
         
-        # Generate optimized netlist using cumulative intersection results
-        output_bespoke = bespoke_dir + f"/bespoke_{i+1}.v"
-        output_gateNum = bespoke_dir +f"/gatecount_{i+1}.txt"
-     
-        subprocess.run(["make", "clean_bespoke",f"ARCH={arch}", f"CORE={core}" ], check=True)
-        subprocess.run(["mv", bespoke, output_bespoke], check=True)
-        subprocess.run(["python3", "scripts/gate_count.py", output_bespoke], stdout=open(output_gateNum, "w"), check=True)
+        # Determine if we should generate intermediate bespoke
+        should_generate = False
+        is_last_vcd = (i == len(vcd_files) - 1)
+        
+        if not PROGRESSION:
+            # Only generate on the last VCD
+            should_generate = is_last_vcd
+        else:
+            # Generate based on progression rate or if it's the last one
+            should_generate = ((i + 1) % PROGRESSION_RATE == 0) or is_last_vcd
+        
+        if should_generate:
+            print(f"  Generating bespoke processor (progression step {i+1})...")
+            processor.generate_optimized_netlist(base, bespoke)
+            
+            # Generate optimized netlist using cumulative intersection results
+            output_bespoke = os.path.join(bespoke_dir, f"bespoke_{i+1}.v")
+            output_gateNum = os.path.join(bespoke_dir, f"gatecount_{i+1}.txt")
+         
+            subprocess.run(["make", "clean_bespoke", f"ARCH={arch}", f"CORE={core}"], check=True)
+            subprocess.run(["mv", bespoke, output_bespoke], check=True)
+            subprocess.run(["python3", "scripts/gate_count.py", output_bespoke], 
+                          stdout=open(output_gateNum, "w"), check=True)
 
-        try:
-            with open(output_gateNum, 'r') as f:
-                first_line = f.readline().strip()
-                if "Total gates found:" in first_line:
-                    gate_count_value = first_line.split(":")[1].strip()
-                else:
-                    gate_count_value = "-1"
-        except Exception as e:
-            print(f"Failed to read {output_gateNum}: {e}")
-            gate_count_value = "-1"
+            try:
+                with open(output_gateNum, 'r') as f:
+                    first_line = f.readline().strip()
+                    if "Total gates found:" in first_line:
+                        gate_count_value = first_line.split(":")[1].strip()
+                    else:
+                        gate_count_value = "-1"
+            except Exception as e:
+                print(f"Failed to read {output_gateNum}: {e}")
+                gate_count_value = "-1"
 
-        gate_count.append([str(i+1), gate_count_value])
+            gate_count.append([str(i+1), gate_count_value])
+            bespokes_generated += 1
+        else:
+            print(f"  Skipping bespoke generation (progression rate: every {PROGRESSION_RATE} inputs)")
 
     # Write to CSV
     output_csv = os.path.join(result_dir, "gate_count.csv")
@@ -331,7 +359,7 @@ def run_single_test(test_name, test_dir):
     os.system("rm -rf fuzz_bespoke_gen/temp/*")
     # Clean intermediate files
     cleanup_files = [
-        "output/source.hex", "output/source.o", "output/memory_dump.hex", 
+        "output/source.hex", "output/memory_dump.hex", 
         BESPOKE_V, "output/source.elf", "output/test_result.txt", "output/output.hex",
         "output/waveform.vcd"
     ]
@@ -346,6 +374,7 @@ def run_single_test(test_name, test_dir):
         'fuzzing_runs_total': num_runs,
         'fuzzing_runs_successful': successful_runs,
         'waveforms_saved': waveforms_saved,
+        'bespokes_generated': bespokes_generated,
         'success_rate': round((successful_runs / num_runs) * 100, 2),
     }
     
@@ -357,6 +386,11 @@ def run_single_test(test_name, test_dir):
         f.write(f"Fuzzing runs: {successful_runs}/{num_runs} successful\n")
         f.write(f"Success rate: {result_data['success_rate']:.2f}%\n")
         f.write(f"Waveforms saved: {waveforms_saved}\n")
+        f.write(f"Bespoke processors generated: {bespokes_generated}\n")
+        f.write(f"Progression mode: {'Enabled' if PROGRESSION else 'Disabled'}\n")
+        if PROGRESSION:
+            f.write(f"Progression rate: Every {PROGRESSION_RATE} input(s)\n")
+    
     return result_data
 
 def run_tests():
@@ -397,7 +431,7 @@ def generate_summary_report():
     total_runs = sum(r['fuzzing_runs_total'] for r in test_results)
     total_successful = sum(r['fuzzing_runs_successful'] for r in test_results)
     total_waveforms = sum(r['waveforms_saved'] for r in test_results)
-    total_bespoke_processors = sum(r.get('bespoke_processors_generated', 0) for r in test_results)
+    total_bespoke_processors = sum(r.get('bespokes_generated', 0) for r in test_results)
     avg_success_rate = sum(r['success_rate'] for r in test_results) / total_tests
     
     print(f"Total tests run: {total_tests}")
@@ -406,6 +440,9 @@ def generate_summary_report():
     print(f"Average test success rate: {avg_success_rate:.2f}%")
     print(f"Total waveforms saved: {total_waveforms}")
     print(f"Total bespoke processors generated: {total_bespoke_processors}")
+    print(f"Progression mode: {'Enabled' if PROGRESSION else 'Disabled'}")
+    if PROGRESSION:
+        print(f"Progression rate: Every {PROGRESSION_RATE} input(s)")
     
     print(f"Waveforms saved to: {TEMP_DIR}")
     
@@ -419,9 +456,9 @@ def main():
     try:
         # Expect exactly 2 args: arch and CORE
         if len(sys.argv) < 3:
-            print("Usage: python fuzz_est.py <ARCH> <CORE>")
+            print("Usage: python fuzz_test.py <ARCH> <CORE>")
             sys.exit(1)
-        global arch, core,net ,base, saved, bespoke
+        global arch, core, net, base, saved, bespoke
         arch = sys.argv[1]
         core = sys.argv[2]
         net = f"hw/cores/{arch}/{core}/netlist/netlist.v"
@@ -442,6 +479,9 @@ def main():
         setup_environment()
         run_tests()
 
+        # Follow up Fuzz check for correctness
+
+
     except KeyboardInterrupt:
         print("\nTest execution interrupted by user.")
     except Exception as e:
@@ -451,4 +491,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

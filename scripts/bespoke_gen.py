@@ -1,29 +1,19 @@
 import os
 import time
 import sys
-import csv
 import shutil
-import re
-from pathlib import Path
 import snip
-import glob
 import traceback
-import subprocess
-import random
+from fuzzer import FuzzerComparison
 
 # Configuration
-DIR = "fuzz_bespoke_gen/tests"
-RESULTS_DIR = "fuzz_bespoke_gen/results"
-TEMP_DIR = "fuzz_bespoke_gen/temp"
+RESULTS_DIR = "bespoke_gen/results"
+TEMP_DIR = "bespoke_gen/temp"
 GATE_COUNT_SCRIPT = "scripts/gate_count.py"
-BESPOKE_V = "hw/gateNetList/bespoke.v"
 INPUT_HEX_PATH = "hw/testbench/input.hex"
-INPUT_FILES = "fuzz_bespoke_gen/input"
+INPUT_FILE = "hw/testbench/input.hex"
 BESPOKE_PROCESSORS_DIR = "hw/processors"
-BITS = 32
-TEST_NUM = 100
-PROGRESSION = True  # Choose if want intermediate steps produced into netlists
-PROGRESSION_RATE = 5  # Generate bespoke every N inputs (1 = every input, 5 = every 5th input)
+WAVEFORM = "output/waveform.vcd"
 
 # Global variables
 arch = "msp430"
@@ -38,7 +28,6 @@ failed_tests = {}
 test_results = []
 
 def setup_environment():
-
     # Clean
     os.system("make clean")
     
@@ -59,366 +48,167 @@ def setup_environment():
     # Ensure output/data directory exists
     os.makedirs("output/data", exist_ok=True)
     
-    # Get original gate count
-    os.system(f"python3 {GATE_COUNT_SCRIPT} {net} > fuzz_bespoke_gen/temp/org_gate_count.txt")
-    global original_gate_count
-    original_gate_count = read_gate_count("fuzz_bespoke_gen/temp/org_gate_count.txt")
-    print(f"Starting gate count: {original_gate_count}")
-    print(f"Progression mode: {'Enabled' if PROGRESSION else 'Disabled'}")
-    if PROGRESSION:
-        print(f"Progression rate: Generate bespoke every {PROGRESSION_RATE} input(s)")
+    # Delete input file, all input to be symbolic (xxxx)
+    os.system(f"rm -rf {INPUT_FILE}")
 
-def check_test_finished():
-    
-    result_file = "output/test_result.txt"
-    if not os.path.exists(result_file):
-        return False
-    
-    try:
-        with open(result_file, 'r') as f:
-            result = f.readline().strip()
-            print(result)
-            return "trapped" in result
-    except:
-        return False
-
-def read_gate_count(path):
-    try:
-        with open(path, 'r') as f:
-            line = f.readline().strip()
-            if ':' in line:
-                return int(line.split(":")[1].strip())
-            else:
-                return int(line.strip())
-    except (FileNotFoundError, ValueError, IndexError) as e:
-        print(f"Error reading gate count from {path}: {e}")
-        return 0
-
-def get_bespoke_files():
-    """Get all bespoke_*_vcds.v files in increasing order."""
-    if not os.path.exists(BESPOKE_PROCESSORS_DIR):
-        return []
-    
-    bespoke_files = []
-    pattern = re.compile(r'bespoke_(\d+)_vcds\.v')
-    
-    for filename in os.listdir(BESPOKE_PROCESSORS_DIR):
-        match = pattern.match(filename)
-        if match:
-            number = int(match.group(1))
-            bespoke_files.append((number, filename))
-    
-    # Sort by the number in filename
-    bespoke_files.sort(key=lambda x: x[0])
-    return [filename for _, filename in bespoke_files]
-
-def count_bespoke_gates():
-    """Count gates for all bespoke_*_vcds.v files and save to CSV."""
-    bespoke_files = get_bespoke_files()
-    
-    if not bespoke_files:
-        print(f"No bespoke_*_vcds.v files found in {BESPOKE_PROCESSORS_DIR}")
-        return []
-    
-    print(f"Found {len(bespoke_files)} bespoke processor files")
-    
-    bespoke_results = []
-    
-    for filename in bespoke_files:
-        file_path = os.path.join(BESPOKE_PROCESSORS_DIR, filename)
-        
-        # Extract the number from filename for identification
-        match = re.search(r'bespoke_(\d+)_vcds\.v', filename)
-        if match:
-            file_number = int(match.group(1))
-        else:
-            file_number = 0
-        
-        # Count gates in this bespoke file
-        temp_gate_count_file = f"output/data/bespoke_{file_number}_gate_count.txt"
-        os.system(f"python3 {GATE_COUNT_SCRIPT} {file_path} > {temp_gate_count_file}")
-        
-        gate_count = read_gate_count(temp_gate_count_file)
-        
-        if gate_count > 0:
-            gate_reduction = ((original_gate_count - gate_count) / original_gate_count) * 100
-            
-            result = {
-                'file_number': file_number,
-                'filename': filename,
-                'gate_count': gate_count,
-                'original_gate_count': original_gate_count,
-                'gate_reduction_percent': round(gate_reduction, 2)
-            }
-            
-            bespoke_results.append(result)
-            print(f"  {filename}: {gate_count} gates ({gate_reduction:.2f}% reduction)")
-        else:
-            print(f"  Error counting gates for {filename}")
-        
-        # Clean up temp file
-        if os.path.exists(temp_gate_count_file):
-            os.remove(temp_gate_count_file)
-    
-    # Save results to CSV
-    if bespoke_results:
-        csv_file = os.path.join(RESULTS_DIR, 'bespoke_gate_counts.csv')
-        with open(csv_file, 'w', newline='') as f:
-            writer = csv.writer(f)
-            writer.writerow([
-                'File Number', 'Filename', 'Gate Count', 'Original Gate Count', 'Gate Reduction %'
-            ])
-            
-            for result in bespoke_results:
-                writer.writerow([
-                    result['file_number'],
-                    result['filename'],
-                    result['gate_count'],
-                    result['original_gate_count'],
-                    result['gate_reduction_percent']
-                ])
-        
-        print(f"\nBespoke gate count results saved to: {csv_file}")
-    
-    return bespoke_results
-
-def get_input_files(tests_dir):
-    """Get all input files from the tests directory."""
-    if not os.path.exists(tests_dir):
-        return []
-    
-    input_files = [f for f in os.listdir(tests_dir) if f.endswith('.txt')]
-    return input_files
-
-def copy_waveform_to_temp(input_filename, test_name):
-    """Copy waveform.vcd to temp directory with input filename."""
-    waveform_src = "output/waveform.vcd"
-    if os.path.exists(waveform_src):
-        # Remove .txt extension and add .vcd
-        base_name = input_filename.replace('.txt', '')
-        waveform_dst = os.path.join(TEMP_DIR, f"{test_name}_{base_name}.vcd")
-        shutil.copy2(waveform_src, waveform_dst)
-        print(f"    Saved waveform: {waveform_dst}")
-        return True
-    else:
-        print(f"    Warning: No waveform.vcd found for {input_filename}")
-        return False
-
-def run_single_test(test_name, test_dir):
-    """Run a single test case with fuzzing approach."""
-    base_name = test_name.split(".")[0]
+def run_single_test(test, test_dir, split_files, source_dir):
+    base_name = test.split(".")[0]
     result_dir = os.path.join(RESULTS_DIR, base_name)
-    bespoke_dir = os.path.join(result_dir, "bespokes")
     os.system("rm -rf output/*")
+    os.system(f"rm -f {bespoke}")
     os.makedirs("output/data", exist_ok=True)
     os.makedirs(result_dir, exist_ok=True)
-    os.makedirs(bespoke_dir, exist_ok=True)
     
-    print(f"Running test: {test_name} | {time.ctime()}")
+    print("#" * 30)
+    print(f"Generating Bespoke for {test} | {len(split_files)} test to run | {time.ctime()}")
+    print("#" * 30)
     
-    # Copy Test code into test bench
-    os.system(f"cp {test_dir} hw/testbench/code.hex")
-    
-    # Get input files for fuzzing
-    input_files = get_input_files(INPUT_FILES)
-    
-    if not input_files:
-        print(f"WARNING: No input files found in {INPUT_FILES}")
-        print(f"Generating input")
-        os.makedirs(INPUT_FILES, exist_ok=True)
-        # Generate test files
-        for i in range(TEST_NUM):
-            filepath = os.path.join(INPUT_FILES, f"Test_{i}.txt")
-            with open(filepath, "w") as f:
-                for _ in range(400):
-                    max_val = (1 << BITS) - 1
-                    rand_float = random.random()
-                    weighted_float = rand_float ** 4  # increase weighting for lower values
-                    weighted_value = int(weighted_float * max_val)
-                    f.write(f"{weighted_value:0{BITS//4}X}\n")
-        input_files = get_input_files(INPUT_FILES)
-        
-    num_runs = len(input_files)
-    print(f"  Found {num_runs} input files for fuzzing")
-    
-    successful_runs = 0
-    waveforms_saved = 0
-    
-    # Run the test case multiple times with different inputs
-    for input_file in input_files:
-        input_path = os.path.join(INPUT_FILES, input_file)
-        
-        # Copy input file to hw/processor/input.hex
-        if os.path.exists(input_path):
-            shutil.copy2(input_path, INPUT_HEX_PATH)
-        else:
-            print(f"    Warning: Input file {input_path} not found, using empty input")
-            exit()
-        
+    count = 0
+    # For each test we run on the original netlist to generate a vcd.
+    for code in split_files:
+        # Copy Test code into test bench
+        print(f"Executing test: {code}")
+        os.system(f"cp {code} hw/testbench/code.hex")
         # Run code on netlist to generate waveform for gate activity
         os.system(f"make netlist ARCH={arch} CORE={core}")
-        
-        # Check if test finished
-        if check_test_finished():
-            successful_runs += 1
-            # Copy waveform to temp directory
-            if copy_waveform_to_temp(input_file, base_name):
-                waveforms_saved += 1
-        else:
-            print(f"    Warning: Run with {input_file} failed to finish")
+        count += 1
+        # Copy waveform to temp directory
+        os.system(f"cp {WAVEFORM} {TEMP_DIR}/{base_name}_{count}.vcd")
     
-    if successful_runs == 0:
-        print(f"ERROR: All runs failed for test '{base_name}'")
-        failed_tests[base_name] = "All fuzzing runs failed"
-        return None
-    
-    # Gen bespoke (only need to do this once since it's based on all the waveforms)
-    print("Generating bespoke processors...")
-
+    # Combine the set of VCD files into a bespoke processor
+    print(f"\nGenerating bespoke processor from {count} VCD files...")
     os.system(f"cp {net} {base}")
-    os.system(f"cp {net} {saved}")
-    print(f"cp {net} {base}")
-    print(f"cp {net} {saved}")
     processor = snip.NetlistProcessor()
     processor.core = core
     processor.arch = arch
-    print(processor.core)
+    print(f"Core: {processor.core}")
     processor.parse_netlist(base)
-    vcd_pattern = os.path.join("fuzz_bespoke_gen/temp", "*.vcd")
-    vcd_files = glob.glob(vcd_pattern)
-    if not vcd_files:
-            raise FileNotFoundError(f"Could Not Find VCD Data")
-    vcd_files.sort()
-
-    processor.change_list = None
-
-    gate_count = [["Version", "Gate Count"]] 
-    gate_count.append(["0", original_gate_count])
-
-    bespokes_generated = 0
+    processor.parse_all_vcds(TEMP_DIR)
+    processor.generate_optimized_netlist(base, bespoke)
+    os.system(f"make clean_bespoke ARCH={arch} CORE={core}")
     
-    for i, vcd_file in enumerate(vcd_files):
-        print(f"\n--- Processing VCD file {i+1}/{len(vcd_files)}: {os.path.basename(vcd_file)} ---")
+    # Save bespoke processor to results
+    os.system(f"cp {bespoke} {result_dir}/{base_name}.v")
+    print(f"Bespoke processor saved to: {result_dir}/{base_name}.v")
+    
+    # Get the source code file (original hex file)
+    source_files = [f for f in os.listdir(source_dir) if f.endswith('.hex')]
+    if not source_files:
+        print(f"ERROR: No .hex source file found in {source_dir}")
+        return None
+    
+    # Use the first source file (or you can specify which one)
+    source_hex = os.path.join(source_dir, source_files[0])
+    print(f"\nUsing source file for verification: {source_hex}")
+    
+    # Copy source code into testbench for testing
+    os.system(f"cp {source_hex} hw/testbench/code.hex")
+    
+    print(f"\n{'='*60}")
+    print(f"Running Fuzzer Comparison for {test}")
+    print(f"{'='*60}")
+    
+    # Run fuzzer comparison using source to check if generated bespoke behaves as expected
+    try:
+        fuzzer = FuzzComparison(arch=arch, core=core)
+        fuzzer.setup_directories()
         
-        processor.reset_vcd_data()
-        processor.parse_vcd(vcd_file)
+        # Run comparison test on the source code
+        result = fuzzer.run_comparison(test_name=base_name, test_hex_path=source_hex)
         
-        # Analyze wires for this VCD file
-        change_list_for_this_vcd = processor.analyze_wires_single_vcd()
-        processor.all_change_lists.append(change_list_for_this_vcd.copy())
-        
-        processor.change_list = processor.merge_change_lists(processor.change_list, change_list_for_this_vcd)
-        
-        # Determine if we should generate intermediate bespoke
-        should_generate = False
-        is_last_vcd = (i == len(vcd_files) - 1)
-        
-        if not PROGRESSION:
-            # Only generate on the last VCD
-            should_generate = is_last_vcd
-        else:
-            # Generate based on progression rate or if it's the last one
-            should_generate = ((i + 1) % PROGRESSION_RATE == 0) or is_last_vcd
-        
-        if should_generate:
-            print(f"  Generating bespoke processor (progression step {i+1})...")
-            processor.generate_optimized_netlist(base, bespoke)
+        if result:
+            # Check if the comparison was successful
+            success_rate = result.get('match_rate', 0)
+            matches = result.get('matches', 0)
+            mismatches = result.get('mismatches', 0)
             
-            # Generate optimized netlist using cumulative intersection results
-            output_bespoke = os.path.join(bespoke_dir, f"bespoke_{i+1}.v")
-            output_gateNum = os.path.join(bespoke_dir, f"gatecount_{i+1}.txt")
-         
-            subprocess.run(["make", "clean_bespoke", f"ARCH={arch}", f"CORE={core}"], check=True)
-            subprocess.run(["mv", bespoke, output_bespoke], check=True)
-            subprocess.run(["python3", "scripts/gate_count.py", output_bespoke], 
-                          stdout=open(output_gateNum, "w"), check=True)
-
-            try:
-                with open(output_gateNum, 'r') as f:
-                    first_line = f.readline().strip()
-                    if "Total gates found:" in first_line:
-                        gate_count_value = first_line.split(":")[1].strip()
-                    else:
-                        gate_count_value = "-1"
-            except Exception as e:
-                print(f"Failed to read {output_gateNum}: {e}")
-                gate_count_value = "-1"
-
-            gate_count.append([str(i+1), gate_count_value])
-            bespokes_generated += 1
+            print(f"\nComparison Results for {test}:")
+            print(f"  Matches: {matches}")
+            print(f"  Mismatches: {mismatches}")
+            print(f"  Match Rate: {success_rate:.2f}%")
+            
+            # Consider test successful if match rate is 100%
+            if success_rate == 100.0:
+                print(f"✓ Test {test} PASSED - Bespoke processor is functionally correct")
+                return {
+                    'test_name': base_name,
+                    'status': 'PASSED',
+                    'match_rate': success_rate,
+                    'matches': matches,
+                    'mismatches': mismatches
+                }
+            else:
+                print(f"✗ Test {test} FAILED - Bespoke processor has mismatches")
+                failed_tests[base_name] = f"Match rate: {success_rate:.2f}%"
+                return {
+                    'test_name': base_name,
+                    'status': 'FAILED',
+                    'match_rate': success_rate,
+                    'matches': matches,
+                    'mismatches': mismatches
+                }
         else:
-            print(f"  Skipping bespoke generation (progression rate: every {PROGRESSION_RATE} inputs)")
-
-    # Write to CSV
-    output_csv = os.path.join(result_dir, "gate_count.csv")
-    with open(output_csv, 'w', newline='') as f:
-        writer = csv.writer(f)
-        writer.writerows(gate_count)
-        
-    os.system("rm -rf fuzz_bespoke_gen/temp/*")
-    # Clean intermediate files
-    cleanup_files = [
-        "output/source.hex", "output/source.o", "output/memory_dump.hex", 
-        BESPOKE_V, "output/source.elf", "output/test_result.txt", "output/output.hex",
-        "output/waveform.vcd"
-    ]
-    for f in cleanup_files:
-        if os.path.exists(f):
-            os.remove(f)
-    
-    # Save test results
-    result_data = {
-        'test_name': base_name,
-        'original_gates': original_gate_count,
-        'fuzzing_runs_total': num_runs,
-        'fuzzing_runs_successful': successful_runs,
-        'waveforms_saved': waveforms_saved,
-        'bespokes_generated': bespokes_generated,
-        'success_rate': round((successful_runs / num_runs) * 100, 2),
-    }
-    
-    # Save individual test result
-    result_file = os.path.join(result_dir, 'test_summary.txt')
-    with open(result_file, 'w') as f:
-        f.write(f"Test: {base_name}\n")
-        f.write(f"Original gate count: {original_gate_count}\n")
-        f.write(f"Fuzzing runs: {successful_runs}/{num_runs} successful\n")
-        f.write(f"Success rate: {result_data['success_rate']:.2f}%\n")
-        f.write(f"Waveforms saved: {waveforms_saved}\n")
-        f.write(f"Bespoke processors generated: {bespokes_generated}\n")
-        f.write(f"Progression mode: {'Enabled' if PROGRESSION else 'Disabled'}\n")
-        if PROGRESSION:
-            f.write(f"Progression rate: Every {PROGRESSION_RATE} input(s)\n")
-    
-    return result_data
+            print(f"✗ Test {test} FAILED - Comparison did not complete")
+            failed_tests[base_name] = "Comparison failed to complete"
+            return None
+            
+    except Exception as e:
+        print(f"ERROR during fuzzer comparison: {e}")
+        traceback.print_exc()
+        failed_tests[base_name] = f"Exception: {str(e)}"
+        return None
 
 def run_tests():
-    """Run all tests in the test directory."""
-    if not os.path.exists(DIR):
-        print(f"Test directory not found: {DIR}")
-        return
+    """For each program dir we generate a bespoke processor"""
+    DIR = f"bespoke_gen/testFiles/{arch}/"
+    if not os.path.isdir(DIR):
+        print(f"Error: Testfiles directory not found: {arch}")
+        sys.exit(1)
     
-    test_list = [d for d in os.listdir(DIR)]
-    print("#"*30)
-    print(f"Running {len(test_list)} tests with fuzzing approach | {time.ctime()}")
-    print("#"*30)
+    # Gather test directories
+    test_list = [d for d in os.listdir(DIR) if os.path.isdir(os.path.join(DIR, d))]
+    
+    print("#" * 60)
+    print(f"Running {len(test_list)} tests with multi run approach | {time.ctime()}")
+    print("#" * 60)
     
     for test in test_list:
         test_dir = os.path.join(DIR, test)
-        result = run_single_test(test, test_dir)
+        source_dir = os.path.join(test_dir, "source")
+        split_dir = os.path.join(test_dir, "split")
+        
+        # Verify expected structure
+        if not os.path.isdir(source_dir) or not os.path.isdir(split_dir):
+            print(f"Skipping {test}: missing 'source' or 'split' directory")
+            continue
+        
+        # Ensure there's at least one source file
+        source_files = [f for f in os.listdir(source_dir) if os.path.isfile(os.path.join(source_dir, f))]
+        if not source_files:
+            print(f"Skipping {test}: no source files found")
+            continue
+        
+        # Collect split files
+        split_files = [os.path.join(split_dir, f) for f in os.listdir(split_dir) if f.endswith(".hex")]
+        if not split_files:
+            print(f"Skipping {test}: no split files found")
+            continue
+        
+        # Run the single test
+        result = run_single_test(test, test_dir, split_files, source_dir)
         
         if result:
             test_results.append(result)
         else:
-            print(f"Test {test} failed to complete")
+            print(f"Test {test} failed")
     
-    # Generate summary report
+    # Generate final summary
     generate_summary_report()
 
 def generate_summary_report():
     """Generate a comprehensive summary report."""
     print(f"\n{'='*60}")
-    print("FUZZING TEST SUMMARY REPORT")
+    print("BESPOKE GENERATION SUMMARY REPORT")
     print(f"{'='*60}")
     
     if not test_results:
@@ -427,36 +217,60 @@ def generate_summary_report():
     
     # Console summary
     total_tests = len(test_results)
-    total_runs = sum(r['fuzzing_runs_total'] for r in test_results)
-    total_successful = sum(r['fuzzing_runs_successful'] for r in test_results)
-    total_waveforms = sum(r['waveforms_saved'] for r in test_results)
-    total_bespoke_processors = sum(r.get('bespokes_generated', 0) for r in test_results)
-    avg_success_rate = sum(r['success_rate'] for r in test_results) / total_tests
+    passed_tests = sum(1 for r in test_results if r.get('status') == 'PASSED')
+    failed_tests_count = sum(1 for r in test_results if r.get('status') == 'FAILED')
+    avg_match_rate = sum(r.get('match_rate', 0) for r in test_results) / total_tests if total_tests > 0 else 0
     
-    print(f"Total tests run: {total_tests}")
-    print(f"Total fuzzing runs: {total_successful}/{total_runs} successful")
-    print(f"Overall success rate: {(total_successful/total_runs)*100:.2f}%")
-    print(f"Average test success rate: {avg_success_rate:.2f}%")
-    print(f"Total waveforms saved: {total_waveforms}")
-    print(f"Total bespoke processors generated: {total_bespoke_processors}")
-    print(f"Progression mode: {'Enabled' if PROGRESSION else 'Disabled'}")
-    if PROGRESSION:
-        print(f"Progression rate: Every {PROGRESSION_RATE} input(s)")
+    print(f"Architecture: {arch}")
+    print(f"Core: {core}")
+    print(f"\nTotal tests: {total_tests}")
+    print(f"Passed: {passed_tests}")
+    print(f"Failed: {failed_tests_count}")
+    print(f"Average match rate: {avg_match_rate:.2f}%")
     
-    print(f"Waveforms saved to: {TEMP_DIR}")
+    # Per-test summary
+    print(f"\nPer-test results:")
+    for result in test_results:
+        status_symbol = "✓" if result.get('status') == 'PASSED' else "✗"
+        print(f"  {status_symbol} {result['test_name']}: {result.get('match_rate', 0):.2f}% match rate")
     
     # Failed tests summary
     if failed_tests:
-        print(f"\nFailed tests:")
+        print(f"\nFailed tests details:")
         for test, reason in failed_tests.items():
             print(f"  {test}: {reason}")
+    
+    # Save summary to file
+    summary_file = os.path.join(RESULTS_DIR, "overall_summary.txt")
+    with open(summary_file, 'w') as f:
+        f.write(f"Bespoke Generation Summary\n")
+        f.write(f"{'='*60}\n")
+        f.write(f"Timestamp: {time.ctime()}\n")
+        f.write(f"Architecture: {arch}\n")
+        f.write(f"Core: {core}\n\n")
+        f.write(f"Total tests: {total_tests}\n")
+        f.write(f"Passed: {passed_tests}\n")
+        f.write(f"Failed: {failed_tests_count}\n")
+        f.write(f"Average match rate: {avg_match_rate:.2f}%\n\n")
+        
+        f.write(f"Per-test results:\n")
+        for result in test_results:
+            f.write(f"  {result['test_name']}: {result.get('status', 'UNKNOWN')} ({result.get('match_rate', 0):.2f}%)\n")
+        
+        if failed_tests:
+            f.write(f"\nFailed tests:\n")
+            for test, reason in failed_tests.items():
+                f.write(f"  {test}: {reason}\n")
+    
+    print(f"\nSummary saved to: {summary_file}")
 
 def main():
     try:
         # Expect exactly 2 args: arch and CORE
         if len(sys.argv) < 3:
-            print("Usage: python fuzz_test.py <ARCH> <CORE>")
+            print("Usage: python bespoke_gen.py <ARCH> <CORE>")
             sys.exit(1)
+        
         global arch, core, net, base, saved, bespoke
         arch = sys.argv[1]
         core = sys.argv[2]
@@ -464,20 +278,20 @@ def main():
         base = f"hw/cores/{arch}/{core}/netlist/base.v"
         saved = f"hw/cores/{arch}/{core}/netlist/saved.v"
         bespoke = f"hw/cores/{arch}/{core}/netlist/bespoke.v"
-
+        
         # Validate that arch and CORE directories exist
         if not os.path.isdir(f"hw/cores/{arch}"):
             print(f"Error: ARCH directory not found: {arch}")
             sys.exit(1)
-
+        
         if not os.path.isdir(f"hw/cores/{arch}/{core}"):
             print(f"Error: CORE directory not found: {core}")
             sys.exit(1)
-
+        
         # If valid, proceed with environment setup and tests
         setup_environment()
         run_tests()
-
+        
     except KeyboardInterrupt:
         print("\nTest execution interrupted by user.")
     except Exception as e:

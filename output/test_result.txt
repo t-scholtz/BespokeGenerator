@@ -1,0 +1,3 @@
+ Ended sim early
+Cycles: 177
+Time: 1785000
