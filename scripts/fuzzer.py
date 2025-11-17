@@ -16,6 +16,8 @@ RESULTS_DIR = os.path.join(FUZZER_DIR, "results")
 TEMP_DIR = os.path.join(FUZZER_DIR, "temp")
 TEST_FILES_DIR = os.path.join(FUZZER_DIR, "testFiles")
 
+TIMEOUT =400
+
 # Hardware paths - will be set based on arch/core
 INPUT_HEX_PATH = "hw/testbench/input.hex"
 CODE_HEX_PATH = "hw/testbench/code.hex"
@@ -40,6 +42,8 @@ class FuzzerComparison:
         
     def setup_directories(self):
         """Create necessary directories."""
+        os.system(f"rm -rf  {CORE_OUTPUT_DIR} {BESPOKE_OUTPUT_DIR}")
+
         for directory in [INPUTS_DIR, CORE_OUTPUT_DIR, BESPOKE_OUTPUT_DIR, 
                          RESULTS_DIR, TEMP_DIR]:
             os.makedirs(directory, exist_ok=True)
@@ -80,16 +84,6 @@ class FuzzerComparison:
         except:
             return False
     
-    def read_output_hex(self):
-        """Read the output hex file."""
-        if not os.path.exists(OUTPUT_HEX_PATH):
-            return None
-        try:
-            with open(OUTPUT_HEX_PATH, 'r') as f:
-                return f.read().strip()
-        except:
-            return None
-    
     def run_on_implementation(self, test_hex, input_hex, is_bespoke=False):
         """Run test on either core netlist or bespoke processor."""
         cmd = "bespoke" if is_bespoke else "netlist"
@@ -100,7 +94,6 @@ class FuzzerComparison:
         
         # Copy test code to testbench
         shutil.copy2(test_hex, CODE_HEX_PATH)
-        
         # Copy input file
         shutil.copy2(input_hex, INPUT_HEX_PATH)
         try:
@@ -109,7 +102,7 @@ class FuzzerComparison:
                 ["make", f"{cmd}", f"ARCH={self.arch}", f"CORE={self.core}"],
                 capture_output=True,
                 text=True,
-                timeout=60
+                timeout=TIMEOUT
             )
         
             # Check if test finished successfully

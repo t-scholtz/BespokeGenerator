@@ -1,3 +1,0 @@
-trapped normally
-Cycles: 359
-Time: 3605000
