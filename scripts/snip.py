@@ -427,8 +427,6 @@ class NetlistProcessor:
         self.number_updates = change_count
         print(f"Number of constant replacements made: {change_count}")
 
-        exit()
-
     def _process_gate(self, gate_buffer: List[str]) -> tuple[List[str], int]:
         """Process a gate module and replace constant connections"""
         new_gate_lines = []

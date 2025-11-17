@@ -4,7 +4,7 @@ import sys
 import shutil
 import snip
 import traceback
-from fuzzer import FuzzerComparison
+import fuzzer
 
 # Configuration
 RESULTS_DIR = "bespoke_gen/results"
@@ -110,11 +110,11 @@ def run_single_test(test, test_dir, split_files, source_dir):
     
     # Run fuzzer comparison using source to check if generated bespoke behaves as expected
     try:
-        fuzzer = FuzzComparison(arch=arch, core=core)
-        fuzzer.setup_directories()
-        
+        fuzz = fuzzer.FuzzerComparison(arch, core)
+        fuzz.setup_directories()
         # Run comparison test on the source code
-        result = fuzzer.run_comparison(test_name=base_name, test_hex_path=source_hex)
+        result = fuzz.run_comparison(test_name=base_name, test_hex_path=source_hex)
+        fuzz.generate_report(base_name)
         
         if result:
             # Check if the comparison was successful

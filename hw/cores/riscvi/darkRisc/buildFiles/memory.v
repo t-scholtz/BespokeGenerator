@@ -379,8 +379,6 @@ module memory #(
                     $display("*** X-state in instruction address @ cycle %0d", cycle_count);
                     $display("===============================================\n");
                     stall_detected <= 1;
-                    // Print stats before ending
-                    print_stats();
                 end else if (|dwstrb) begin
                     // Write operation
                     write_data(daddr, dwdata, dwstrb);

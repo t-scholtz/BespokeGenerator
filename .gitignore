@@ -3,3 +3,4 @@ bespoke_gen/results/*
 fuzz_bespoke_gen/temp/*
 fuzz_bespoke_gen/results/*
 fuzz_bespoke_gen/input/*
+output/*

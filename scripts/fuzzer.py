@@ -92,7 +92,7 @@ class FuzzerComparison:
     
     def run_on_implementation(self, test_hex, input_hex, is_bespoke=False):
         """Run test on either core netlist or bespoke processor."""
-        impl_type = "bespoke" if is_bespoke else "core"
+        cmd = "bespoke" if is_bespoke else "netlist"
         
         # Clean output directory
         os.system("rm -rf output/*")
@@ -103,52 +103,27 @@ class FuzzerComparison:
         
         # Copy input file
         shutil.copy2(input_hex, INPUT_HEX_PATH)
-        
-        # If bespoke, temporarily swap netlist
-        original_net = None
-        if is_bespoke:
-            if not os.path.exists(self.bespoke):
-                return None, "Bespoke processor not found"
-            # Backup original netlist
-            original_net = self.net + ".backup"
-            shutil.copy2(self.net, original_net)
-            shutil.copy2(self.bespoke, self.net)
-        
         try:
             # Run netlist simulation
-            result = subprocess.run(
-                ["make", "netlist", f"ARCH={self.arch}", f"CORE={self.core}"],
+            subprocess.run(
+                ["make", f"{cmd}", f"ARCH={self.arch}", f"CORE={self.core}"],
                 capture_output=True,
                 text=True,
                 timeout=60
             )
-            
-            # Restore original netlist if bespoke
-            if is_bespoke and original_net:
-                shutil.copy2(original_net, self.net)
-                os.remove(original_net)
-            
+        
             # Check if test finished successfully
             if not self.check_test_finished():
-                return None, f"{impl_type} test did not complete"
-            
+                return None, f"{cmd} test did not complete"
             # Read output
-            output = self.read_output_hex()
-            if output is None:
-                return None, f"{impl_type} output file not found"
-            
+            with open("output/test_output.hex", 'r') as f:
+                output = f.readlines()
             return output, None
             
         except subprocess.TimeoutExpired:
-            if is_bespoke and original_net:
-                shutil.copy2(original_net, self.net)
-                os.remove(original_net)
-            return None, f"{impl_type} test timeout"
+            return None, f"{cmd} test timeout"
         except Exception as e:
-            if is_bespoke and original_net:
-                shutil.copy2(original_net, self.net)
-                os.remove(original_net)
-            return None, f"{impl_type} error: {str(e)}"
+            return None, f"{cmd} error: {str(e)}"
     
     def compare_outputs(self, core_output, bespoke_output):
         """Compare two output strings."""
@@ -161,7 +136,6 @@ class FuzzerComparison:
         print(f"\n{'='*60}")
         print(f"Running comparison test: {test_name}")
         print(f"{'='*60}")
-        
         # Get or generate input files
         input_files = self.get_input_files()
         if not input_files:
@@ -196,7 +170,7 @@ class FuzzerComparison:
             # Save core output
             core_output_file = os.path.join(CORE_OUTPUT_DIR, f"{input_file.replace('.txt', '')}_output.hex")
             with open(core_output_file, 'w') as f:
-                f.write(core_output)
+                f.write("".join(core_output))
             
             # Run on bespoke processor
             bespoke_output, bespoke_error = self.run_on_implementation(
@@ -219,7 +193,7 @@ class FuzzerComparison:
             # Save bespoke output
             bespoke_output_file = os.path.join(BESPOKE_OUTPUT_DIR, f"{input_file.replace('.txt', '')}_output.hex")
             with open(bespoke_output_file, 'w') as f:
-                f.write(bespoke_output)
+                f.write("".join(bespoke_output))
             
             # Compare outputs
             match = self.compare_outputs(core_output, bespoke_output)
@@ -306,8 +280,8 @@ def main():
     test_hex = sys.argv[3]
     
     # Validate paths
-    if not os.path.exists(test_hex):
-        print(f"Error: Test file not found: {test_hex}")
+    if not os.path.isdir(f"hw/cores/{arch}/{core}"):
+        print(f"Error: Core directory not found: {core}")
         sys.exit(1)
     
     if not os.path.isdir(f"hw/cores/{arch}"):
@@ -318,13 +292,18 @@ def main():
         print(f"Error: Core directory not found: {core}")
         sys.exit(1)
     
+    if not os.path.exists(f"hw/cores/{arch}/{core}/netlist/bespoke.v"):
+        print(f"Error: bespoke netlist not found")
+        sys.exit(1)
+
     # Extract test name
     test_name = Path(test_hex).stem
-    
     # Run comparison
     fuzzer = FuzzerComparison(arch, core)
     fuzzer.setup_directories()
+    #Problem located here 
     fuzzer.run_comparison(test_name, test_hex)
+    ##############################################
     fuzzer.generate_report(test_name)
 
 if __name__ == "__main__":

@@ -72,9 +72,6 @@ module memory #(
                     $display("*** No memory operation for %0d cycles ***", IDLE_TIMEOUT);
                     $display("*** Possible CPU hang or infinite internal loop ***");
                     $display("===============================================\n");
-                    
-                    // Print stats before ending
-                    print_stats();
                 end
             end
         end
