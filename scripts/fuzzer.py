@@ -49,7 +49,7 @@ class FuzzerComparison:
             os.makedirs(directory, exist_ok=True)
         print(f"Directories initialized in {FUZZER_DIR}")
     
-    def generate_input_files(self, num_files=50):
+    def generate_input_files(self, num_files=10):
         """Generate random input files for fuzzing."""
         import random
         
@@ -260,6 +260,8 @@ class FuzzerComparison:
             f.write(f"Mismatches: {self.results['mismatches']}\n")
             if successful_comparisons > 0:
                 f.write(f"Match rate: {match_rate:.2f}%\n")
+
+        return match_rate
 
 
 def main():

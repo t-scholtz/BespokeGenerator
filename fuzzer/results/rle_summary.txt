@@ -1,0 +1,11 @@
+Comparison Test: rle
+Timestamp: Fri Nov 21 11:34:38 2025
+
+Total runs: 10
+Successful comparisons: 10
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 10
+Mismatches: 0
+Match rate: 100.00%

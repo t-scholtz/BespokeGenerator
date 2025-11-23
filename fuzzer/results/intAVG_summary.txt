@@ -1,0 +1,11 @@
+Comparison Test: intAVG
+Timestamp: Wed Nov 19 14:54:32 2025
+
+Total runs: 50
+Successful comparisons: 50
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 50
+Mismatches: 0
+Match rate: 100.00%

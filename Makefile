@@ -104,7 +104,8 @@ clean_bespoke: $(NETLIST) $(WAVEFORM)
 clean:
 	@echo "Cleaning output directory"
 	@rm -rf $(OUTPUT_DIR)
-
+	@rm -rf bespoke_gen/temp/*
+ 
 # ----------- Misc -----------
 test: $(CORE_VVP) $(NET_VVP)
 	@python3 $(SCRIPTS)/tester.py $(CORE_VVP) $(NET_VVP) $(BIT_SIZE) --arch $(ARCH) --core $(CORE)

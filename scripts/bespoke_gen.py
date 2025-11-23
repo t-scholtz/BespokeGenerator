@@ -58,6 +58,7 @@ def run_single_test(test, test_dir, split_files, source_dir):
     os.system(f"rm -f {bespoke}")
     os.makedirs("output/data", exist_ok=True)
     os.makedirs(result_dir, exist_ok=True)
+    os.system(f"rm -rf {INPUT_FILE}")
     
     print("#" * 30)
     print(f"Generating Bespoke for {test} | {len(split_files)} test to run | {time.ctime()}")
@@ -113,45 +114,27 @@ def run_single_test(test, test_dir, split_files, source_dir):
         fuzz = fuzzer.FuzzerComparison(arch, core)
         fuzz.setup_directories()
         # Run comparison test on the source code
-        result = fuzz.run_comparison(test_name=base_name, test_hex_path=source_hex)
-        fuzz.generate_report(base_name)
+        fuzz.run_comparison(test_name=base_name, test_hex_path=source_hex)
+        success_rate = fuzz.generate_report(base_name)
         
-        if result:
-            # Check if the comparison was successful
-            success_rate = result.get('match_rate', 0)
-            matches = result.get('matches', 0)
-            mismatches = result.get('mismatches', 0)
-            
-            print(f"\nComparison Results for {test}:")
-            print(f"  Matches: {matches}")
-            print(f"  Mismatches: {mismatches}")
-            print(f"  Match Rate: {success_rate:.2f}%")
-            
-            # Consider test successful if match rate is 100%
-            if success_rate == 100.0:
-                print(f"✓ Test {test} PASSED - Bespoke processor is functionally correct")
-                return {
-                    'test_name': base_name,
-                    'status': 'PASSED',
-                    'match_rate': success_rate,
-                    'matches': matches,
-                    'mismatches': mismatches
-                }
-            else:
-                print(f"✗ Test {test} FAILED - Bespoke processor has mismatches")
-                failed_tests[base_name] = f"Match rate: {success_rate:.2f}%"
-                return {
-                    'test_name': base_name,
-                    'status': 'FAILED',
-                    'match_rate': success_rate,
-                    'matches': matches,
-                    'mismatches': mismatches
-                }
+      
+        # Consider test successful if match rate is 100%
+        if success_rate == 100.0:
+            print(f"✓ Test {test} PASSED - Bespoke processor is functionally correct")
+            return {
+                'test_name': base_name,
+                'status': 'PASSED',
+                'match_rate': success_rate,
+            }
         else:
-            print(f"✗ Test {test} FAILED - Comparison did not complete")
-            failed_tests[base_name] = "Comparison failed to complete"
-            return None
-            
+            print(f"✗ Test {test} FAILED - Bespoke processor has mismatches")
+            failed_tests[base_name] = f"Match rate: {success_rate:.2f}%"
+            return {
+                'test_name': base_name,
+                'status': 'FAILED',
+                'match_rate': success_rate,
+            }
+
     except Exception as e:
         print(f"ERROR during fuzzer comparison: {e}")
         traceback.print_exc()
