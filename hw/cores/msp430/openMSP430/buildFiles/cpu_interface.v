@@ -32,12 +32,18 @@ module cpu_interface #(
 )(
     input  wire        clk,
     input  wire        resetn,
-    output wire        cpu_trap
+    output wire        cpu_trap,
+    output wire        stall
+    
 );
 
 //============================================================================
 // Internal Signals
 //============================================================================
+
+reg                x_prop_PC;
+reg [3:0]  count;                 // Countdown timer after seeing 3fff
+reg [15:0] last_executed_pc;   
 
 // Clock and Reset
 wire               mclk;
@@ -51,6 +57,8 @@ wire               dmem_cen;
 wire        [15:0] dmem_din;
 wire         [1:0] dmem_wen;
 wire        [15:0] dmem_dout;
+wire               stall_detected;
+assign stall = stall_detected|x_prop_PC;
 
 // Program Memory interface
 wire [`PMEM_MSB:0] pmem_addr;
@@ -105,6 +113,7 @@ ram #(
 ) dmem_0 (
     // Outputs
     .ram_dout    (dmem_dout),
+    .stall_detected (stall_detected),
     
     // Inputs
     .ram_addr    (dmem_addr),
@@ -205,6 +214,9 @@ initial begin
     $dumpfile(VCD_FILE);
     $dumpvars(0, cpu_core);
     $display("[%0t] Waveform dump started: %s", $time, VCD_FILE);
+    x_prop_PC = 0;
+    count = 0;                 // Countdown timer after seeing 3fff
+    last_executed_pc = 0;   
 end
 
 //============================================================================
@@ -224,11 +236,39 @@ always @(posedge mclk) begin
     end
 end
 
+
+// Debug: Monitor Basic Instruction Execution (simplified)
+// Infinite loop detection state
+
 // Debug: Monitor Basic Instruction Execution (simplified)
 always @(pmem_addr) begin
     if (VERBOSE && !pmem_cen) begin  // Only when actually fetching from program memory
         $display("[%0t] INSTRUCTION FETCH: PC=0x%04X, Inst=0x%04X", 
                  $time, pmem_addr, pmem_dout);
+    end
+    
+    if (pmem_dout == 16'h3fff && count == 0 && !pmem_cen) begin
+        // First time seeing 3fff - start countdown window
+        last_executed_pc <= pmem_addr;
+        count <= 10;
+        if (VERBOSE) $display("[%0t] Detected 3fff (jmp $) at PC=0x%04X, starting countdown", $time, pmem_addr);
+    end 
+    else if (pmem_dout == 16'h3fff && count > 0 && !pmem_cen && last_executed_pc == pmem_addr) begin
+        // Saw 3fff again at same PC within countdown window - infinite loop!
+        x_prop_PC <= 1;
+        $display("[%0t] Detected inf jump at PC=0x%04X, triggering stall", $time, pmem_addr); 
+    end 
+    
+    if (^pmem_addr === 1'bx && !pmem_cen) begin
+        x_prop_PC <= 1;
+        $display("[%0t] Detected X propagation to PC, triggering stall", $time); 
+    end
+end
+
+// Countdown timer - separate always block for cleaner logic
+always @(posedge mclk) begin
+    if (count > 0) begin
+        count <= count - 1;
     end
 end
 

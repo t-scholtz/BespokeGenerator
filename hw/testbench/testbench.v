@@ -68,7 +68,7 @@ module testbench;
             if (cpu_trap) begin
                 finish_test("PASS - CPU trapped normally");
             end else if (stall) begin
-                finish_test("Srall Detected - Ended sim early");
+                finish_test("Stall Detected - Ended sim early");
             end else if (cycle_count >= MAX_CYCLES) begin
                 finish_test("TIMEOUT - Max cycles reached");
             end
