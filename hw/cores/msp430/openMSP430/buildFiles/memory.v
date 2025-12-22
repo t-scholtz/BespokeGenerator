@@ -316,30 +316,6 @@ begin
 end
 endtask
 
-// Input file reading task
-task read_next_input;
-    output [15:0] data;
-    reg [15:0] temp_data;
-    integer scan_result;
-begin
-    data = 16'h0000;
-    
-    if (files_initialized && input_file != 0) begin
-        scan_result = $fscanf(input_file, "%h", temp_data);
-        if (scan_result == 1) begin
-            data = temp_data[15:0];
-            if (VERBOSE) $display("MMIO: Read 0x%04x from input file", data);
-        end else begin
-            data = 16'h0000;
-            if (VERBOSE) $display("MMIO: End of input file or read error");
-        end
-    end else begin
-        if (VERBOSE) $display("MMIO: Input file not available");
-        data = 16'hxxxx;
-    end
-end
-endtask
-
 //============================================================================
 // MMIO Logic - Main peripheral access handler
 //============================================================================
@@ -364,7 +340,10 @@ always @(negedge mclk) begin
             end
         end
         else begin  // Read operation
-            if (is_mmio_input_lower) begin
+            if(input_file==0)begin
+                per_dout_reg <= 16'hxxxx;
+                if (VERBOSE) $display("MMIO: No input file, passing in X's");
+            end else if (is_mmio_input_lower) begin
                 // Read lower 16 bits - load new 32-bit value if needed
                 if (!input_value_valid) begin
                     if (files_initialized && input_file != 0 && !input_eof) begin
@@ -375,7 +354,7 @@ always @(negedge mclk) begin
                             if (VERBOSE) $display("MMIO: Loaded new 32-bit input value: 0x%08x", current_input_value);
                         end else begin
                             input_eof <= 1'b1;
-                            per_dout_reg <= 16'hFFFF;
+                            per_dout_reg <= 16'hx;
                             if (VERBOSE) $display("MMIO: Input file EOF reached");
                         end
                     end else begin
@@ -401,7 +380,8 @@ always @(negedge mclk) begin
                             if (VERBOSE) $display("MMIO: Loaded new value and returned upper bits: 0x%04x", current_input_value[31:16]);
                         end else begin
                             input_eof <= 1'b1;
-                            per_dout_reg <= 16'hFFFF;
+                            per_dout_reg <= 16'hx;
+                            if (VERBOSE) $display("MMIO: Input file EOF reached");
                         end
                     end else begin
                         per_dout_reg <= 16'hFFFF;

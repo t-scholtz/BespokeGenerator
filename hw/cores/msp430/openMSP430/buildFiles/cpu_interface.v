@@ -41,9 +41,11 @@ module cpu_interface #(
 // Internal Signals
 //============================================================================
 
-reg                x_prop_PC;
+//TODO Haven't been able to make a clean consistent way of existing run - lot of hacks to together atm, not differenece bewteen stall and trap as trap isn't really used
+reg         x_prop_PC;
 reg [3:0]  count;                 // Countdown timer after seeing 3fff
 reg [15:0] last_executed_pc;   
+reg reset;
 
 // Clock and Reset
 wire               mclk;
@@ -58,7 +60,7 @@ wire        [15:0] dmem_din;
 wire         [1:0] dmem_wen;
 wire        [15:0] dmem_dout;
 wire               stall_detected;
-assign stall = stall_detected|x_prop_PC;
+assign stall = 0;
 
 // Program Memory interface
 wire [`PMEM_MSB:0] pmem_addr;
@@ -204,12 +206,13 @@ assign irq_in = 14'h0000;
 
 // CPU trap detection (PC reaches 0xFFFF OR MMIO trap triggered)
 // Note: Using pmem_addr as substitute for inst_pc - timing may be slightly different
-assign cpu_trap = (pmem_addr == 16'hFFFF) || mmio_trap;
+assign cpu_trap = (pmem_addr == 16'hFFFF) || mmio_trap || stall_detected|x_prop_PC ;
 
 //============================================================================
 // Generate Waveform
 //============================================================================
 initial begin
+    reset =0;
     wait(resetn == 1);
     $dumpfile(VCD_FILE);
     $dumpvars(0, cpu_core);
@@ -252,17 +255,20 @@ always @(pmem_addr) begin
         last_executed_pc <= pmem_addr;
         count <= 10;
         if (VERBOSE) $display("[%0t] Detected 3fff (jmp $) at PC=0x%04X, starting countdown", $time, pmem_addr);
+            if (^pmem_addr === 1'bx ) begin
+            x_prop_PC <= 1;
+            $display("[%0t] 3fff + X-progation to PC - callsing stall", $time); 
+        end
     end 
     else if (pmem_dout == 16'h3fff && count > 0 && !pmem_cen && last_executed_pc == pmem_addr) begin
         // Saw 3fff again at same PC within countdown window - infinite loop!
         x_prop_PC <= 1;
         $display("[%0t] Detected inf jump at PC=0x%04X, triggering stall", $time, pmem_addr); 
     end 
-    
-    if (^pmem_addr === 1'bx && !pmem_cen) begin
-        x_prop_PC <= 1;
-        $display("[%0t] Detected X propagation to PC, triggering stall", $time); 
-    end
+    // if (^pmem_addr === 1'bx && !pmem_cen) begin
+    //     //x_prop_PC <= 1;
+    //     $display("[%0t] Detected X propagation to PC!!!", $time); 
+    // end
 end
 
 // Countdown timer - separate always block for cleaner logic
@@ -285,6 +291,12 @@ end
 // Debug: Monitor Reset Events
 always @(posedge puc_rst) begin
     if (VERBOSE) $display("[%0t] === RESET ASSERTED ===", $time);
+    if(reset) begin
+        if (VERBOSE) $display("[%0t] Second Reset detected, stalling early", $time);
+        x_prop_PC <= 1;
+    end else begin
+        reset = 1;
+    end
 end
 
 always @(negedge puc_rst) begin
