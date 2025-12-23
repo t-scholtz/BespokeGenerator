@@ -49,7 +49,7 @@ class FuzzerComparison:
             os.makedirs(directory, exist_ok=True)
         print(f"Directories initialized in {FUZZER_DIR}")
     
-    def generate_input_files(self, num_files=10):
+    def generate_input_files(self, num_files=100):
         """Generate random input files for fuzzing."""
         import random
         
