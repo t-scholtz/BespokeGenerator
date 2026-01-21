@@ -105,6 +105,7 @@ clean:
 	@echo "Cleaning output directory"
 	@rm -rf $(OUTPUT_DIR)
 	@rm -rf bespoke_gen/temp/*
+	@rm -rf fuzzer/output/*
  
 # ----------- Misc -----------
 test: $(CORE_VVP) $(NET_VVP)
