@@ -264,9 +264,10 @@ reg [15:0] per_dout_reg;
 //============================================================================
 // MMIO Logic - State for 32-bit input handling
 //============================================================================
-reg [31:0] current_input_value;
-reg        input_value_valid;
-reg        lower_bits_read;  // Track if lower 16 bits were read
+reg [31:0]  current_input_value;
+reg         input_value_valid;
+reg         lower_bits_read;  // Track if lower 16 bits were read
+reg         upper_bits_read;
 
 //============================================================================
 // Initialization
@@ -340,69 +341,73 @@ always @(negedge mclk) begin
             end
         end
         else begin  // Read operation
-            if(input_file==0)begin
-                per_dout_reg <= 16'hxxxx;
-                if (VERBOSE) $display("MMIO: No input file, passing in X's");
-            end else if (is_mmio_input_lower) begin
-                // Read lower 16 bits - load new 32-bit value if needed
-                if (!input_value_valid) begin
-                    if (files_initialized && input_file != 0 && !input_eof) begin
-                        if ($fscanf(input_file, "%x\n", current_input_value) == 1) begin
-                            input_value_valid <= 1'b1;
-                            lower_bits_read <= 1'b0;
-                            per_dout_reg <= current_input_value[15:0];
-                            if (VERBOSE) $display("MMIO: Loaded new 32-bit input value: 0x%08x", current_input_value);
-                        end else begin
-                            input_eof <= 1'b1;
-                            per_dout_reg <= 16'hx;
-                            if (VERBOSE) $display("MMIO: Input file EOF reached");
-                        end
-                    end else begin
-                        per_dout_reg <= 16'hFFFF;
-                    end
-                end else begin
-                    // Value already loaded, return lower 16 bits
-                    per_dout_reg <= current_input_value[15:0];
+            if (is_mmio_input_lower || is_mmio_input_upper) begin
+                // Handle input reads
+                if (input_file == 0) begin
+                    // No input file available
+                    per_dout_reg <= 16'hxxxx;
+                    if (VERBOSE) $display("MMIO: No input file, returning X's");
                 end
-                
-                lower_bits_read <= 1'b1;
-                if (VERBOSE && input_value_valid) $display("MMIO: Read lower 16 bits: 0x%04x", current_input_value[15:0]);
-            end
-            else if (is_mmio_input_upper) begin
-                // Read upper 16 bits
-                if (!input_value_valid) begin
-                    // Upper bits read before lower - load new value
-                    if (files_initialized && input_file != 0 && !input_eof) begin
-                        if ($fscanf(input_file, "%x\n", current_input_value) == 1) begin
-                            input_value_valid <= 1'b1;
-                            lower_bits_read <= 1'b0;
-                            per_dout_reg <= current_input_value[31:16];
-                            if (VERBOSE) $display("MMIO: Loaded new value and returned upper bits: 0x%04x", current_input_value[31:16]);
+                else if (!files_initialized || input_eof) begin
+                    // Files not ready or EOF reached
+                    per_dout_reg <= 16'hFFFF;
+                    if (VERBOSE && input_eof) $display("MMIO: EOF reached, returning 0xFFFF");
+                end
+                else if (!input_value_valid) begin
+                    // Need to load new 32-bit value
+                    if ($fscanf(input_file, "%x\n", current_input_value) == 1) begin
+                        input_value_valid <= 1'b1;
+                        lower_bits_read <= 1'b0;
+                        upper_bits_read <= 1'b0;
+                        
+                        if (is_mmio_input_lower) begin
+                            per_dout_reg <= current_input_value[15:0];
+                            lower_bits_read <= 1'b1;
+                            if (VERBOSE) $display("MMIO: Loaded 0x%08x, read lower: 0x%04x", current_input_value, current_input_value[15:0]);
                         end else begin
-                            input_eof <= 1'b1;
-                            per_dout_reg <= 16'hx;
-                            if (VERBOSE) $display("MMIO: Input file EOF reached");
+                            per_dout_reg <= current_input_value[31:16];
+                            upper_bits_read <= 1'b1;
+                            if (VERBOSE) $display("MMIO: Loaded 0x%08x, read upper: 0x%04x", current_input_value, current_input_value[31:16]);
                         end
                     end else begin
-                        per_dout_reg <= 16'hFFFF;
+                        input_eof <= 1'b1;
+                        per_dout_reg <= 16'hxxxx;
+                        if (VERBOSE) $display("MMIO: Input file EOF reached");
                     end
-                end else begin
-                    // Return upper 16 bits
-                    per_dout_reg <= current_input_value[31:16];
-                    if (VERBOSE) $display("MMIO: Read upper 16 bits: 0x%04x", current_input_value[31:16]);
-                    
-                    // If lower bits were already read, invalidate for next read
-                    if (lower_bits_read) begin
-                        input_value_valid <= 1'b0;
-                        lower_bits_read <= 1'b0;
-                        if (VERBOSE) $display("MMIO: Both halves read, ready for next input");
+                end
+                else begin
+                    // Value already loaded, return requested half
+                    if (is_mmio_input_lower) begin
+                        per_dout_reg <= current_input_value[15:0];
+                        lower_bits_read <= 1'b1;
+                        if (VERBOSE) $display("MMIO: Read lower: 0x%04x", current_input_value[15:0]);
+                        
+                        // Invalidate if both halves now read
+                        if (upper_bits_read) begin
+                            input_value_valid <= 1'b0;
+                            lower_bits_read <= 1'b0;
+                            upper_bits_read <= 1'b0;
+                            if (VERBOSE) $display("MMIO: Both halves read, ready for next value");
+                        end
+                    end else begin
+                        per_dout_reg <= current_input_value[31:16];
+                        upper_bits_read <= 1'b1;
+                        if (VERBOSE) $display("MMIO: Read upper: 0x%04x", current_input_value[31:16]);
+                        
+                        // Invalidate if both halves now read
+                        if (lower_bits_read) begin
+                            input_value_valid <= 1'b0;
+                            lower_bits_read <= 1'b0;
+                            upper_bits_read <= 1'b0;
+                            if (VERBOSE) $display("MMIO: Both halves read, ready for next value");
+                        end
                     end
                 end
             end
             else if (is_mmio_trap) begin
                 // Trigger trap
                 trap_triggered <= 1'b1;
-                per_dout_reg <= 16'hDEAD;  // Return distinctive value
+                per_dout_reg <= 16'hDEAD;
                 if (VERBOSE) $display("MMIO: Trap triggered by read from 0x%04x at time %t", per_addr, $time);
             end
             else if (is_mmio_output) begin

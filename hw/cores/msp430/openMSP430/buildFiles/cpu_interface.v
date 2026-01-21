@@ -246,9 +246,12 @@ end
 // Debug: Monitor Basic Instruction Execution (simplified)
 always @(pmem_addr) begin
     if (VERBOSE && !pmem_cen) begin  // Only when actually fetching from program memory
-        $display("[%0t] INSTRUCTION FETCH: PC=0x%04X, Inst=0x%04X", 
-                 $time, pmem_addr, pmem_dout);
+        $display("[%0t] INSTRUCTION FETCH: PC=0x%04X, Inst=0x%04X",
+                $time,
+                (pmem_addr << 1) + 16'h4000,
+                pmem_dout);
     end
+
     
     if (pmem_dout == 16'h3fff && count == 0 && !pmem_cen) begin
         // First time seeing 3fff - start countdown window

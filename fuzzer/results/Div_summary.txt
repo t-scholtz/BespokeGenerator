@@ -1,11 +1,11 @@
 Comparison Test: Div
-Timestamp: Mon Nov 17 13:42:08 2025
+Timestamp: Tue Jan 13 14:14:35 2026
 
-Total runs: 50
-Successful comparisons: 50
+Total runs: 100
+Successful comparisons: 100
 Core failures: 0
 Bespoke failures: 0
 
-Matches: 50
-Mismatches: 0
-Match rate: 100.00%
+Matches: 74
+Mismatches: 26
+Match rate: 74.00%

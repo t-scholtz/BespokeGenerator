@@ -267,7 +267,7 @@ class FuzzerComparison:
 def main():
     if len(sys.argv) < 4:
         print("Usage: python fuzzer.py <ARCH> <CORE> <TEST>")
-        print("Example: python fuzzer.py riscvim picorv32 test_source.hex")
+        print("Example: python fuzzer.py riscvim picorv32 fuzzer/testFiles/test_source.hex")
         sys.exit(1)
     
     arch = sys.argv[1]
