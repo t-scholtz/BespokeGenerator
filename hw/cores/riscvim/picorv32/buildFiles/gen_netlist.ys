@@ -7,4 +7,4 @@ opt
 abc -g simple
 rename -enumerate
 clean
-write_verilog -noexpr -noattr -norename hw/cores/riscvim/picorv32/netlist/netlist.v/
+write_verilog -noexpr -noattr -norename hw/cores/riscvim/picorv32/netlist/netlist.v

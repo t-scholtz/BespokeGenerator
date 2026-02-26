@@ -24,7 +24,7 @@ BESPOKE_PROCESSORS_DIR = "hw/processors"
 BITS = 32
 TEST_NUM = 100
 PROGRESSION = True  # Choose if want intermediate steps produced into netlists
-PROGRESSION_RATE = 5  # Generate bespoke every N inputs (1 = every input, 5 = every 5th input)
+PROGRESSION_RATE = 20  # Generate bespoke every N inputs (1 = every input, 5 = every 5th input)
 
 # Global variables
 arch = "msp430"

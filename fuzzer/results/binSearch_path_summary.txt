@@ -1,0 +1,11 @@
+Comparison Test: binSearch_path
+Timestamp: Tue Feb 17 12:20:11 2026
+
+Total runs: 100
+Successful comparisons: 100
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 100
+Mismatches: 0
+Match rate: 100.00%

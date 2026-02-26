@@ -1,0 +1,160 @@
+Loading configuration from hw/cores/riscvim/picorv32/buildFiles/config.mk
+Compiling picorv32 netlist simulation
+iverilog -I hw/cores/riscvim/picorv32/coreFiles -I hw/cores/riscvim/picorv32/buildFiles -o output/picorv32_bespoke.vvp hw/testbench/testbench.v hw/cores/riscvim/picorv32/buildFiles/cpu_interface.v hw/cores/riscvim/picorv32/buildFiles/memory.v hw/cores/riscvim/picorv32/netlist/bespoke.v hw/lib/simcells.v
+Running picorv32 bespoke simulation
+vvp output/picorv32_bespoke.vvp 
+[MEM] Initialized 524288 bytes to zero, then loaded hw/testbench/code.hex
+[MEM] Input file hw/testbench/input.hex:         opened
+=== CPU INTERFACE CONFIGURATION ===
+  CODE_FILE:   hw/testbench/code.hex
+  INPUT_FILE:  hw/testbench/input.hex
+  OUTPUT_FILE: output/test_output.hex
+  DUMP_FILE:   output/memory_dump.hex
+  MEM_SIZE:    512 KB
+  VERBOSE:     2
+===================================
+
+=== Simple CPU Testbench ===
+Max Cycles: 400000
+Clock:      10 ns
+Files:      hw/testbench/code.hex -> output/test_output.hex
+=============================
+
+[TB] Test started at time 0
+[CPU_IF] Reset completed, preparing VCD dump
+VCD info: dumpfile output/waveform.vcd opened for output.
+[MEM] Reset completed
+[MEM] Reset completed
+[TB] Reset released at time 20000
+[MEM] Transaction start @ 0x00000000  READ (cycle 2)
+[MEM] Transaction start @ 0x00000004  READ (cycle 6)
+[MEM] Transaction start @ 0x00000008  READ (cycle 10)
+[MEM] Transaction start @ 0x00000064  READ (cycle 14)
+[MEM] Transaction start @ 0x00000068  READ (cycle 18)
+[MEM] Transaction start @ 0x0000006c  READ (cycle 22)
+[MEM] Transaction start @ 0x0005fffc WRITE (cycle 25)
+[MEM] WRITE @ 0x0005fffc = 0x0000000c strb=1111 (cycle 25)
+[MEM] Write completed
+[MEM] Transaction start @ 0x00000018  READ (cycle 29)
+[MEM] Transaction start @ 0x0000001c  READ (cycle 33)
+[MEM] Transaction start @ 0x00000020  READ (cycle 37)
+[MEM] Transaction start @ 0x0005ffec WRITE (cycle 40)
+[MEM] WRITE @ 0x0005ffec = 0x00000070 strb=1111 (cycle 40)
+[MEM] Write completed
+[MEM] Transaction start @ 0x00000024  READ (cycle 44)
+[MEM] Transaction start @ 0x0005ffe8 WRITE (cycle 47)
+[MEM] WRITE @ 0x0005ffe8 = 0x00000000 strb=1111 (cycle 47)
+[MEM] Write completed
+[MEM] Transaction start @ 0x00000028  READ (cycle 51)
+[MEM] Transaction start @ 0x0005ffe4 WRITE (cycle 54)
+[MEM] WRITE @ 0x0005ffe4 = 0x00000000 strb=1111 (cycle 54)
+[MEM] Write completed
+[MEM] Transaction start @ 0x0000002c  READ (cycle 58)
+[MEM] Transaction start @ 0x00000030  READ (cycle 62)
+[MEM] Transaction start @ 0x00000080  READ (cycle 66)
+[MEM] Transaction start @ 0x00000084  READ (cycle 70)
+[MEM] Transaction start @ 0x00000088  READ (cycle 74)
+[MEM] Transaction start @ 0x40000000  READ (cycle 77)
+[MEM] MMIO Input loaded: 0x002ae43f
+[MEM] Transaction start @ 0x00000034  READ (cycle 84)
+[MEM] Transaction start @ 0x00000038  READ (cycle 88)
+=== MEMORY STATISTICS (Cycle 100) ===
+  Total Reads:  19
+  Total Writes: 4
+  MMIO Reads:   1
+  MMIO Writes:  0
+  Errors:       0
+=====================================
+
+=== SIMULATION COMPLETE ===
+Result: trapped normally
+Cycles: 107
+Time:   1085000
+=========================
+
+hw/testbench/testbench.v:99: $finish called at 1085000 (1ps)
+[?2004h[?2004hD (cycle 2378)
+[MEM] Transaction start @ 0x0005ffe0  READ (cycle 2381)
+[MEM] Transaction start @ 0x0000006c  READ (cycle 2385)
+[MEM] Transaction start @ 0x00000070  READ (cycle 2389)
+[MEM] Transaction start @ 0x0005ffe4 WRITE (cycle 2392)
+[MEM] WRITE @ 0x0005ffe4 = 0x08db54ee strb=1111 (cycle 2392)
+[MEM] Write completed
+[MEM] Transaction start @ 0x00000074  READ (cycle 2396)
+[MEM] Transaction start @ 0x00000078  READ (cycle 2400)
+=== MEMORY STATISTICS (Cycle 2400) ===
+  Total Reads:  575
+  Total Writes: 63
+  MMIO Reads:   4
+  MMIO Writes:  0
+  Errors:       0
+=====================================
+[MEM] Transaction start @ 0x0000007c  READ (cycle 2404)
+[MEM] Transaction start @ 0x00000064  READ (cycle 2407)
+[MEM] Transaction start @ 0x00000068  READ (cycle 2411)
+[MEM] Transaction start @ 0x0005ffdc  READ (cycle 2414)
+[MEM] Transaction start @ 0x0000006c  READ (cycle 2418)
+[MEM] Transaction start @ 0x00000070  READ (cycle 2422)
+[MEM] Transaction start @ 0x0005ffe0 WRITE (cycle 2425)
+[MEM] WRITE @ 0x0005ffe0 = 0x08db54ee strb=1111 (cycle 2425)
+[MEM] Write completed
+[MEM] Transaction start @ 0x00000074  READ (cycle 2429)
+[MEM] Transaction start @ 0x00000078  READ (cycle 2433)
+[MEM] Transaction start @ 0x0000007c  READ (cycle 2437)
+[MEM] Transaction start @ 0x00000064  READ (cycle 2440)
+[MEM] Transaction start @ 0x00000068  READ (cycle 2444)
+[MEM] Transaction start @ 0x0005ffd8  READ (cycle 2447)
+[MEM] Transaction start @ 0x0000006c  READ (cycle 2451)
+[MEM] Transaction start @ 0x00000070  READ (cycle 2455)
+[MEM] Transaction start @ 0x0005ffdc WRITE (cycle 2458)
+[MEM] WRITE @ 0x0005ffdc = 0x08db54ee strb=1111 (cycle 2458)
+[MEM] Write completed
+[MEM] Transaction start @ 0x00000074  READ (cycle 2462)
+[MEM] Transaction start @ 0x00000078  READ (cycle 2466)
+[MEM] Transaction start @ 0x0000007c  READ (cycle 2470)
+[MEM] Transaction start @ 0x00000064  READ (cycle 2473)
+[MEM] Transaction start @ 0x00000068  READ (cycle 2477)
+[MEM] Transaction start @ 0x0005ffd4  READ (cycle 2480)
+[MEM] Transaction start @ 0x0000006c  READ (cycle 2484)
+[MEM] Transaction start @ 0x00000038  READ (cycle 2487)
+[MEM] Transaction start @ 0x0000003c  READ (cycle 2491)
+[MEM] Transaction start @ 0x00000040  READ (cycle 2495)
+=== MEMORY STATISTICS (Cycle 2500) ===
+  Total Reads:  600
+  Total Writes: 65
+  MMIO Reads:   4
+  MMIO Writes:  0
+  Errors:       0
+=====================================
+[MEM] Transaction start @ 0x00000044  READ (cycle 2501)
+[MEM] Transaction start @ 0x00000048  READ (cycle 2505)
+[MEM] Transaction start @ 0x0005ffd0 WRITE (cycle 2508)
+[MEM] WRITE @ 0x0005ffd0 = 0x0000000c strb=1111 (cycle 2508)
+[MEM] Write completed
+[MEM] Transaction start @ 0x0000004c  READ (cycle 2512)
+[MEM] Transaction start @ 0x00000050  READ (cycle 2516)
+[MEM] Transaction start @ 0x00000054  READ (cycle 2520)
+[MEM] Transaction start @ 0x00000058  READ (cycle 2524)
+[MEM] Transaction start @ 0x00060000  READ (cycle 2527)
+[MEM] Transaction start @ 0x0000005c  READ (cycle 2531)
+[MEM] Transaction start @ 0x00000060  READ (cycle 2535)
+[MEM] Transaction start @ 0x00000064  READ (cycle 2539)
+[MEM] Transaction start @ 0x00000068  READ (cycle 2543)
+[MEM] Transaction start @ 0x0005fffc  READ (cycle 2546)
+[MEM] Transaction start @ 0x0000006c  READ (cycle 2550)
+[MEM] Transaction start @ 0x00000070  READ (cycle 2554)
+[MEM] Transaction start @ 0x00060000 WRITE (cycle 2557)
+[MEM] WRITE @ 0x00060000 = 0x08db54ee strb=1111 (cycle 2557)
+[MEM] Write completed
+[MEM] Transaction start @ 0x00000074  READ (cycle 2561)
+[MEM] Transaction start @ 0x00000078  READ (cycle 2565)
+[MEM] Transaction start @ 0x0000007c  READ (cycle 2569)
+[MEM] Transaction start @ 0x00000064  READ (cycle 2572)
+[MEM] Transaction start @ 0x00000068  READ (cycle 2576)
+[MEM] Transaction start @ 0x0005fff8  READ (cycle 2579)
+[MEM] Transaction start @ 0x0000006c  READ (cycle 2583)
+[?2004l
+[?2004l
+** Continue **
+** Continue **
+** Continue **

@@ -376,9 +376,10 @@ module memory #(
                 if (^daddr === 1'bx) begin
                     $display("\n===============================================");
                     $display("*** STALL DETECTED @ cycle %0d ***", cycle_count);
-                    $display("*** X-state in instruction address @ cycle %0d", cycle_count);
+                    $display("*** X-state in data address @ cycle %0d", cycle_count);
                     $display("===============================================\n");
                     stall_detected <= 1;
+                    drdata <= 32'hxxxxxxxx;
                 end else if (|dwstrb) begin
                     // Write operation
                     write_data(daddr, dwdata, dwstrb);

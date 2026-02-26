@@ -75,6 +75,7 @@ def run_single_test(test, test_dir, split_files, source_dir):
         count += 1
         # Copy waveform to temp directory
         os.system(f"cp {WAVEFORM} {TEMP_DIR}/{base_name}_{count}.vcd")
+
     
     # Combine the set of VCD files into a bespoke processor
     print(f"\nGenerating bespoke processor from {count} VCD files...")

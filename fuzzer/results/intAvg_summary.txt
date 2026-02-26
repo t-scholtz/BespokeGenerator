@@ -1,0 +1,11 @@
+Comparison Test: intAvg
+Timestamp: Mon Feb 23 11:01:45 2026
+
+Total runs: 100
+Successful comparisons: 100
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 100
+Mismatches: 0
+Match rate: 100.00%
