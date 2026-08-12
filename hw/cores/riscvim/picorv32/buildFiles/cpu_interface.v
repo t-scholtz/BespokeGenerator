@@ -91,7 +91,6 @@ module cpu_interface #(
 
     // Display initial configuration
     initial begin
-        if (VERBOSE) begin
             $display("=== CPU INTERFACE CONFIGURATION ===");
             $display("  CODE_FILE:   %s", CODE_FILE);
             $display("  INPUT_FILE:  %s", INPUT_FILE);
@@ -100,7 +99,6 @@ module cpu_interface #(
             $display("  MEM_SIZE:    %0d KB", MEM_SIZE/1024);
             $display("  VERBOSE:     %0d", VERBOSE);
             $display("===================================");
-        end
     end
 
 endmodule

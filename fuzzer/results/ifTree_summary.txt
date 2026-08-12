@@ -1,0 +1,11 @@
+Comparison Test: ifTree
+Timestamp: Thu Aug  6 00:31:28 2026
+
+Total runs: 20
+Successful comparisons: 20
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 0
+Mismatches: 20
+Match rate: 0.00%

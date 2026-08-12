@@ -1,0 +1,30 @@
+Bespoke Generation Summary
+============================================================
+Timestamp: Thu Aug  6 22:33:28 2026
+Architecture: riscvim
+Core: picorv32
+
+Total tests: 17
+Passed: 17
+Failed: 0
+Average match rate: 100.00%
+Average generation time: 703.57s
+
+Per-test results:
+  Tea8: PASSED (100.00%), generated in 19.30s
+  Mult: PASSED (100.00%), generated in 1.24s
+  activity_rec: PASSED (100.00%), generated in 560.57s
+  Div: PASSED (100.00%), generated in 1.22s
+  dijkstra: PASSED (100.00%), generated in 10178.38s
+  ALU: PASSED (100.00%), generated in 2.28s
+  intAVG: PASSED (100.00%), generated in 2.32s
+  aha-mont64: PASSED (100.00%), generated in 111.16s
+  tarfind: PASSED (100.00%), generated in 229.45s
+  edn: PASSED (100.00%), generated in 123.01s
+  tHold: PASSED (100.00%), generated in 6.03s
+  InSort: PASSED (100.00%), generated in 29.23s
+  rle: PASSED (100.00%), generated in 46.84s
+  ud: PASSED (100.00%), generated in 30.18s
+  chacha20: PASSED (100.00%), generated in 293.91s
+  depthconv: PASSED (100.00%), generated in 82.94s
+  binSearch: PASSED (100.00%), generated in 242.66s

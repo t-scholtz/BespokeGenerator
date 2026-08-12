@@ -22,9 +22,9 @@ INPUT_HEX_PATH = "hw/testbench/input.hex"
 INPUT_FILES = "fuzz_bespoke_gen/input"
 BESPOKE_PROCESSORS_DIR = "hw/processors"
 BITS = 32
-TEST_NUM = 100
+TEST_NUM = 50
 PROGRESSION = True  # Choose if want intermediate steps produced into netlists
-PROGRESSION_RATE = 20  # Generate bespoke every N inputs (1 = every input, 5 = every 5th input)
+PROGRESSION_RATE = 25  # Generate bespoke every N inputs (1 = every input, 5 = every 5th input)
 
 # Global variables
 arch = "msp430"
@@ -188,7 +188,7 @@ def get_input_files(tests_dir):
     if not os.path.exists(tests_dir):
         return []
     
-    input_files = [f for f in os.listdir(tests_dir) if f.endswith('.txt')]
+    input_files = [f for f in os.listdir(tests_dir) if f.endswith('.hex')]
     return input_files
 
 def copy_waveform_to_temp(input_filename, test_name):
@@ -231,7 +231,7 @@ def run_single_test(test_name, test_dir):
         for i in range(TEST_NUM):
             filepath = os.path.join(INPUT_FILES, f"Test_{i}.txt")
             with open(filepath, "w") as f:
-                for _ in range(400):
+                for _ in range(500):
                     max_val = (1 << BITS) - 1
                     rand_float = random.random()
                     weighted_float = rand_float ** 4  # increase weighting for lower values
@@ -303,11 +303,14 @@ def run_single_test(test_name, test_dir):
         
         processor.reset_vcd_data()
         processor.parse_vcd(vcd_file)
-        
+
         # Analyze wires for this VCD file
         change_list_for_this_vcd = processor.analyze_wires_single_vcd()
         processor.all_change_lists.append(change_list_for_this_vcd.copy())
-        
+
+        # Delete VCD file now that its data has been extracted
+        os.remove(vcd_file)
+
         processor.change_list = processor.merge_change_lists(processor.change_list, change_list_for_this_vcd)
         
         # Determine if we should generate intermediate bespoke

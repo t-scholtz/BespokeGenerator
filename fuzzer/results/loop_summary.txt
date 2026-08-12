@@ -1,0 +1,11 @@
+Comparison Test: loop
+Timestamp: Wed Aug  5 22:45:00 2026
+
+Total runs: 20
+Successful comparisons: 20
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 20
+Mismatches: 0
+Match rate: 100.00%

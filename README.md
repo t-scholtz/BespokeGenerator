@@ -1,12 +1,12 @@
 # BespokeGenerator
 
-## Set up
-### Build the docker image
-docker build -t bespoke-sim .
+# TODo
 
-### Run the image
-docker run -it -v $(pwd):/workspace bespoke-sim bash
-
-
-
-
+different modes for operations / generatiting data ;' print("Usage: python bespoke_gen.py <ARCH> <CORE> <TARGET|optional>")
+            sys.exit(1)
+        
+        global arch, core, net, base, saved, bespoke, target
+        arch = sys.argv[1]
+        core = sys.argv[2]
+        if sys.argv[3]:
+            target = sys.argv[3]'

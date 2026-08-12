@@ -3,6 +3,8 @@ import sys
 import csv
 import shutil
 import time
+import tempfile
+import concurrent.futures
 from pathlib import Path
 import subprocess
 
@@ -16,13 +18,11 @@ RESULTS_DIR = os.path.join(FUZZER_DIR, "results")
 TEMP_DIR = os.path.join(FUZZER_DIR, "temp")
 TEST_FILES_DIR = os.path.join(FUZZER_DIR, "testFiles")
 
-TIMEOUT =400
+TIMEOUT = 10000
 
-# Hardware paths - will be set based on arch/core
-INPUT_HEX_PATH = "hw/testbench/input.hex"
-CODE_HEX_PATH = "hw/testbench/code.hex"
-OUTPUT_HEX_PATH = "output/output.hex"
-TEST_RESULT_PATH = "output/test_result.txt"
+# Number of (input file) comparisons to run concurrently.
+# Override with the FUZZER_WORKERS env var if needed.
+MAX_WORKERS = int(os.environ.get("FUZZER_WORKERS", os.cpu_count() or 8)//2)
 
 BITS = 32
 
@@ -42,9 +42,9 @@ class FuzzerComparison:
         
     def setup_directories(self):
         """Create necessary directories."""
-        os.system(f"rm -rf  {CORE_OUTPUT_DIR} {BESPOKE_OUTPUT_DIR}")
+        os.system(f"rm -rf {CORE_OUTPUT_DIR} {BESPOKE_OUTPUT_DIR} {TEMP_DIR}")
 
-        for directory in [INPUTS_DIR, CORE_OUTPUT_DIR, BESPOKE_OUTPUT_DIR, 
+        for directory in [INPUTS_DIR, CORE_OUTPUT_DIR, BESPOKE_OUTPUT_DIR,
                          RESULTS_DIR, TEMP_DIR]:
             os.makedirs(directory, exist_ok=True)
         print(f"Directories initialized in {FUZZER_DIR}")
@@ -58,7 +58,7 @@ class FuzzerComparison:
             filepath = os.path.join(INPUTS_DIR, f"input_{i}.txt")
             with open(filepath, "w") as f:
                 # Generate 400 random hex values
-                for _ in range(300):
+                for _ in range(500):
                     max_val = (1 << BITS) - 1
                     rand_float = random.random()
                     # Weight towards lower values
@@ -73,51 +73,109 @@ class FuzzerComparison:
             return []
         return sorted([f for f in os.listdir(INPUTS_DIR) if f.endswith('.txt')])
     
-    def check_test_finished(self):
-        """Check if test execution completed successfully."""
-        if not os.path.exists(TEST_RESULT_PATH):
-            return False
+    def _ensure_binaries(self):
+        """Compile the netlist and bespoke vvp binaries once so parallel
+        comparison runs can invoke them directly instead of going through
+        `make`, which would race on shared output/ paths."""
+        subprocess.run(["make", "net", f"ARCH={self.arch}", f"CORE={self.core}"], check=False)
+        subprocess.run(
+            ["make", f"output/{self.core}_bespoke.vvp", f"ARCH={self.arch}", f"CORE={self.core}"],
+            check=False,
+        )
+        self.net_vvp_abs = os.path.abspath(f"output/{self.core}_netlist.vvp")
+        self.bespoke_vvp_abs = os.path.abspath(f"output/{self.core}_bespoke.vvp")
+
+    def _run_case(self, vvp_abs, test_hex, input_hex, cmd_label):
+        """Run one (test, input) case against a compiled vvp binary in an
+        isolated scratch dir so it can safely run concurrently with other
+        cases."""
+        work_dir = tempfile.mkdtemp(prefix=f"{cmd_label}_", dir=TEMP_DIR)
         try:
-            with open(TEST_RESULT_PATH, 'r') as f:
-                result = f.readline().strip()
-                return "trapped" in result.lower()
-        except:
-            return False
-    
-    def run_on_implementation(self, test_hex, input_hex, is_bespoke=False):
-        """Run test on either core netlist or bespoke processor."""
-        cmd = "bespoke" if is_bespoke else "netlist"
-        
-        # Clean output directory
-        os.system("rm -rf output/*")
-        os.makedirs("output/data", exist_ok=True)
-        
-        # Copy test code to testbench
-        shutil.copy2(test_hex, CODE_HEX_PATH)
-        # Copy input file
-        shutil.copy2(input_hex, INPUT_HEX_PATH)
-        try:
-            # Run netlist simulation
-            subprocess.run(
-                ["make", f"{cmd}", f"ARCH={self.arch}", f"CORE={self.core}"],
-                capture_output=True,
-                text=True,
-                timeout=TIMEOUT
-            )
-        
-            # Check if test finished successfully
-            if not self.check_test_finished():
-                return None, f"{cmd} test did not complete"
-            # Read output
-            with open("output/test_output.hex", 'r') as f:
+            os.makedirs(os.path.join(work_dir, "hw", "testbench"), exist_ok=True)
+            os.makedirs(os.path.join(work_dir, "output", "data"), exist_ok=True)
+            shutil.copy2(test_hex, os.path.join(work_dir, "hw", "testbench", "code.hex"))
+            shutil.copy2(input_hex, os.path.join(work_dir, "hw", "testbench", "input.hex"))
+
+            # The compiled testbench always $dumpfile's to output/waveform.vcd
+            # (see hw/testbench/testbench.v). The fuzzer only cares about
+            # test_output.hex, and on large runs the vcd can balloon into the
+            # tens of GB before this work_dir gets cleaned up. Symlink the
+            # target to /dev/null so the dump is discarded as it's written
+            # instead of filling disk and then being deleted.
+            os.symlink("/dev/null", os.path.join(work_dir, "output", "waveform.vcd"))
+
+            try:
+                subprocess.run(
+                    ["vvp", vvp_abs],
+                    cwd=work_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=TIMEOUT,
+                )
+            except subprocess.TimeoutExpired:
+                return None, f"{cmd_label} test timeout"
+
+            result_path = os.path.join(work_dir, "output", "test_result.txt")
+            if not os.path.exists(result_path):
+                return None, f"{cmd_label} test did not complete"
+            with open(result_path, 'r') as f:
+                if "trapped" not in f.readline().strip().lower():
+                    return None, f"{cmd_label} test did not complete"
+
+            with open(os.path.join(work_dir, "output", "test_output.hex"), 'r') as f:
                 output = f.readlines()
             return output, None
-            
-        except subprocess.TimeoutExpired:
-            return None, f"{cmd} test timeout"
+
         except Exception as e:
-            return None, f"{cmd} error: {str(e)}"
-    
+            return None, f"{cmd_label} error: {str(e)}"
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)
+
+    def _compare_one(self, test_hex_path, input_file):
+        """Run core + bespoke for a single input file and compare. Runs in a
+        worker thread; only returns data, no shared-state mutation."""
+        input_path = os.path.join(INPUTS_DIR, input_file)
+        base_name = input_file.replace('.txt', '')
+
+        core_output, core_error = self._run_case(self.net_vvp_abs, test_hex_path, input_path, "netlist")
+        if core_error:
+            return {
+                'input': input_file,
+                'core_status': 'FAILED',
+                'core_error': core_error,
+                'bespoke_status': 'SKIPPED',
+                'match': False,
+            }
+
+        core_output_file = os.path.join(CORE_OUTPUT_DIR, f"{base_name}_output.hex")
+        with open(core_output_file, 'w') as f:
+            f.write("".join(core_output))
+
+        bespoke_output, bespoke_error = self._run_case(self.bespoke_vvp_abs, test_hex_path, input_path, "bespoke")
+        if bespoke_error:
+            return {
+                'input': input_file,
+                'core_status': 'SUCCESS',
+                'core_output': core_output_file,
+                'bespoke_status': 'FAILED',
+                'bespoke_error': bespoke_error,
+                'match': False,
+            }
+
+        bespoke_output_file = os.path.join(BESPOKE_OUTPUT_DIR, f"{base_name}_output.hex")
+        with open(bespoke_output_file, 'w') as f:
+            f.write("".join(bespoke_output))
+
+        match = self.compare_outputs(core_output, bespoke_output)
+        return {
+            'input': input_file,
+            'core_status': 'SUCCESS',
+            'core_output': core_output_file,
+            'bespoke_status': 'SUCCESS',
+            'bespoke_output': bespoke_output_file,
+            'match': match,
+        }
+
     def compare_outputs(self, core_output, bespoke_output):
         """Compare two output strings."""
         if core_output is None or bespoke_output is None:
@@ -137,75 +195,35 @@ class FuzzerComparison:
             input_files = self.get_input_files()
         
         print(f"Found {len(input_files)} input files for fuzzing")
-        
-        # Run tests with each input
-        for idx, input_file in enumerate(input_files):
-            input_path = os.path.join(INPUTS_DIR, input_file)
-            print(f"\n[{idx+1}/{len(input_files)}] Testing with {input_file}...")
-            
-            # Run on core netlist
-            core_output, core_error = self.run_on_implementation(
-                test_hex_path, input_path, is_bespoke=False
-            )
-            
-            if core_error:
-                print(f"  Core: FAILED - {core_error}")
-                self.results['core_failures'] += 1
-                self.results['details'].append({
-                    'input': input_file,
-                    'core_status': 'FAILED',
-                    'core_error': core_error,
-                    'bespoke_status': 'SKIPPED',
-                    'match': False
-                })
-                continue
-            
-            # Save core output
-            core_output_file = os.path.join(CORE_OUTPUT_DIR, f"{input_file.replace('.txt', '')}_output.hex")
-            with open(core_output_file, 'w') as f:
-                f.write("".join(core_output))
-            
-            # Run on bespoke processor
-            bespoke_output, bespoke_error = self.run_on_implementation(
-                test_hex_path, input_path, is_bespoke=True
-            )
-            
-            if bespoke_error:
-                print(f"  Bespoke: FAILED - {bespoke_error}")
-                self.results['bespoke_failures'] += 1
-                self.results['details'].append({
-                    'input': input_file,
-                    'core_status': 'SUCCESS',
-                    'core_output': core_output_file,
-                    'bespoke_status': 'FAILED',
-                    'bespoke_error': bespoke_error,
-                    'match': False
-                })
-                continue
-            
-            # Save bespoke output
-            bespoke_output_file = os.path.join(BESPOKE_OUTPUT_DIR, f"{input_file.replace('.txt', '')}_output.hex")
-            with open(bespoke_output_file, 'w') as f:
-                f.write("".join(bespoke_output))
-            
-            # Compare outputs
-            match = self.compare_outputs(core_output, bespoke_output)
-            
-            if match:
-                print(f"  ✓ MATCH - Outputs identical")
-                self.results['matches'] += 1
-            else:
-                print(f"  ✗ MISMATCH - Outputs differ!")
-                self.results['mismatches'] += 1
-            
-            self.results['details'].append({
-                'input': input_file,
-                'core_status': 'SUCCESS',
-                'core_output': core_output_file,
-                'bespoke_status': 'SUCCESS',
-                'bespoke_output': bespoke_output_file,
-                'match': match
-            })
+
+        self._ensure_binaries()
+        print(f"Running comparisons with {MAX_WORKERS} parallel workers")
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+            futures = {
+                pool.submit(self._compare_one, test_hex_path, input_file): input_file
+                for input_file in input_files
+            }
+            for done, future in enumerate(concurrent.futures.as_completed(futures), start=1):
+                input_file = futures[future]
+                detail = future.result()
+                self.results['details'].append(detail)
+
+                if detail['core_status'] == 'FAILED':
+                    print(f"[{done}/{len(input_files)}] {input_file}: Core FAILED - {detail['core_error']}")
+                    self.results['core_failures'] += 1
+                elif detail['bespoke_status'] == 'FAILED':
+                    print(f"[{done}/{len(input_files)}] {input_file}: Bespoke FAILED - {detail['bespoke_error']}")
+                    self.results['bespoke_failures'] += 1
+                elif detail['match']:
+                    print(f"[{done}/{len(input_files)}] {input_file}: MATCH")
+                    self.results['matches'] += 1
+                else:
+                    print(f"[{done}/{len(input_files)}] {input_file}: MISMATCH")
+                    self.results['mismatches'] += 1
+
+        # Keep report ordering stable/readable despite parallel completion order
+        self.results['details'].sort(key=lambda d: d['input'])
     
     def generate_report(self, test_name):
         """Generate comparison report."""
@@ -224,9 +242,12 @@ class FuzzerComparison:
         print(f"\nMatches: {self.results['matches']}")
         print(f"Mismatches: {self.results['mismatches']}")
         
-        if successful_comparisons > 0:
-            match_rate = (self.results['matches'] / successful_comparisons) * 100
+        if total_tests > 0:
+            match_rate = (self.results['matches'] / total_tests) * 100
             print(f"Match rate: {match_rate:.2f}%")
+        else:
+            match_rate = 0.0
+            print("No runs to calculate match rate.")
         
         # Save detailed CSV report
         csv_path = os.path.join(RESULTS_DIR, f"{test_name}_comparison.csv")

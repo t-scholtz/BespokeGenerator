@@ -1,0 +1,11 @@
+Comparison Test: sha256
+Timestamp: Fri Aug  7 03:34:03 2026
+
+Total runs: 20
+Successful comparisons: 20
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 0
+Mismatches: 20
+Match rate: 0.00%

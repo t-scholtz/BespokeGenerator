@@ -1,0 +1,11 @@
+Comparison Test: ud
+Timestamp: Tue Aug 11 10:48:12 2026
+
+Total runs: 20
+Successful comparisons: 20
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 20
+Mismatches: 0
+Match rate: 100.00%

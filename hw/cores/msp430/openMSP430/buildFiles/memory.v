@@ -7,7 +7,6 @@ module rom (
 
 // OUTPUTs
     ram_dout,                      // ROM data output
-
 // INPUTs
     ram_addr,                      // ROM address (word address)
     ram_cen,                       // ROM chip enable (low active)
@@ -21,6 +20,7 @@ module rom (
 parameter ADDR_MSB   = 6;          // MSB of the address bus
 parameter MEM_SIZE   = 256;        // Memory size in bytes (will be divided by 2 for words)
 parameter CODE_FILE  = "code.hex"; // Program hex file (16-bit words)
+parameter VERBOSE    = 0;          // Debug verbosity level (0=off, 1=basic, 2=detailed)
 
 // OUTPUTs
 //============
@@ -36,21 +36,29 @@ input        [1:0] ram_wen;        // ROM write enable (unused)
 
 // ROM Memory (16-bit word array)
 //===============================
-reg         [15:0] mem [0:(MEM_SIZE/2)-1];    // Word array for code storage
+reg         [15:0] mem [0:(MEM_SIZE/2)];    // Word array for code storage
 reg   [ADDR_MSB:0] ram_addr_reg;
 
 // ROM Read Logic
 //===============
-always @(posedge ram_clk)
-  if (~ram_cen & ram_addr < (MEM_SIZE/2))
+always @(posedge ram_clk) begin
+  if (~ram_cen)
     begin
-      ram_addr_reg <= ram_addr;
-      //$display("ROM READ: Addr=0x%04X, Data=0x%04X", ram_addr, mem[ram_addr]);
+        if ( ram_addr < (MEM_SIZE/2))
+        begin
+            ram_addr_reg <= ram_addr;
+            if (VERBOSE >= 2) $display("[%0t] ROM READ: Addr=0x%04X, Data=0x%04X", $time, ram_addr, mem[ram_addr]);
+        end
+        else
+        begin
+            $display("[%0t] ROM READ: OUT OF BOUNDS - Addr=0x%04X (Max=0x%04X) 0x%04X", $time, ram_addr, (MEM_SIZE/2)-1, mem[(MEM_SIZE/2)] );
+            ram_addr_reg <= (MEM_SIZE/2);
+        end
     end
-  else if (~ram_cen)
-    begin
-      //$display("[%0t] ROM READ: OUT OF BOUNDS - Addr=0x%04X (Max=0x%04X)", $time, ram_addr, (MEM_SIZE/2)-1);
+    else begin
+    if (VERBOSE >= 2) $display("[%0t] Enable not set", $time);
     end
+end
 
 assign ram_dout = mem[ram_addr_reg];
 
@@ -60,144 +68,135 @@ integer i;
 initial begin
     // Initialize memory to zero
     for (i = 0; i < (MEM_SIZE/2); i = i + 1) begin
-        mem[i] = 16'h0000;
+        mem[i] = 16'hxxxx;
     end
-    
+    // out of bounds or invalid
+    mem[(MEM_SIZE/2)] = 16'h0000;
     // Load program if file specified
     if (CODE_FILE != "") begin
         $readmemh(CODE_FILE, mem);
-        $display("ROM: Loaded %d words (%d bytes) from %s", MEM_SIZE/2, MEM_SIZE, CODE_FILE);
-        
+        if (VERBOSE >= 1) $display("ROM: Loaded %d words (%d bytes) from %s", MEM_SIZE/2, MEM_SIZE, CODE_FILE);
+
         // Debug: Print all memory contents
-        $display("ROM: Memory dump after loading:");
-        for (i = 0; i < (MEM_SIZE/2); i = i + 1) begin
-            if (mem[i] != 16'h0000) begin  // Only print non-zero entries
-                $display("  ROM[0x%04X] = 0x%04X", i, mem[i]);
+        if (VERBOSE >= 2) begin
+            $display("ROM: Memory dump after loading:");
+            for (i = 0; i < (MEM_SIZE/2); i = i + 1) begin
+                if (~(^mem[i] === 1'bx ) ) begin  // Only print non-zero entries
+                    $display("  ROM[0x%04X] = 0x%04X", i, mem[i]);
+                end
             end
+            $display("ROM: End of memory dump");
         end
-        $display("ROM: End of memory dump");
     end
 end
 
 endmodule // rom
 
-//----------------------------------------------------------------------------
-// RAM Module - Data Memory 
-// Based on openMSP430 RAM template with added parameters and stall detection
+///----------------------------------------------------------------------------
+// RAM Module - Data Memory
+// Based on openMSP430 RAM template with added parameters
 //----------------------------------------------------------------------------
 module ram (
 // OUTPUTs
-    ram_dout,                      // RAM data output
-    stall_detected,
+    dmem_dout,                     // Data Memory data output
 // INPUTs
-    ram_addr,                      // RAM address
-    ram_cen,                       // RAM chip enable (low active)
-    ram_clk,                       // RAM clock
-    ram_din,                       // RAM data input
-    ram_wen                        // RAM write enable (low active)
+    dmem_addr,                     // Data Memory address
+    dmem_cen,                      // Data Memory chip enable (low active)
+    dmem_en,                       // Data Memory enable (high active)
+    dmem_clk,                      // Data Memory clock
+    dmem_din,                      // Data Memory data input
+    dmem_wen                       // Data Memory write enable (low active)
 );
+
 // PARAMETERs
 //============
-parameter ADDR_MSB     = 6;            // MSB of the address bus
-parameter MEM_SIZE     = 256;          // Memory size in bytes
-parameter STALL_THRESHOLD = 10;         // Number of consecutive accesses to same address before stall warning
+parameter ADDR_MSB  = 6;           // MSB of the address bus
+parameter MEM_SIZE  = 256;         // Memory size in bytes
+parameter VERBOSE   = 0;           // Debug verbosity level (0=off, 1=basic, 2=detailed)
 
 // OUTPUTs
 //============
-output      [15:0] ram_dout;       // RAM data output
+output      [15:0] dmem_dout;      // Data Memory data output
 
 // INPUTs
 //============
-input [ADDR_MSB:0] ram_addr;       // RAM address
-input              ram_cen;        // RAM chip enable (low active)
-input              ram_clk;        // RAM clock
-input       [15:0] ram_din;        // RAM data input
-input        [1:0] ram_wen;        // RAM write enable (low active)
+input [ADDR_MSB:0] dmem_addr;      // Data Memory address
+input              dmem_cen;       // Data Memory chip enable (low active)
+input              dmem_en;        // Data Memory enable (high active)
+input              dmem_clk;       // Data Memory clock
+input       [15:0] dmem_din;       // Data Memory data input
+input        [1:0] dmem_wen;       // Data Memory write enable (low active)
 
 // RAM Memory
 //============
 reg         [15:0] mem [0:(MEM_SIZE/2)-1];
-reg   [ADDR_MSB:0] ram_addr_reg;
-wire        [15:0] mem_val = mem[ram_addr];
+reg   [ADDR_MSB:0] dmem_addr_reg;
 
-// ====== STALL DETECTION LOGIC ======
-reg   [ADDR_MSB:0] prev_addr;          // Previous access address
-reg   [ADDR_MSB:0] prev_prev_addr;     // Address from 2 accesses ago
-integer            stall_counter;      // Counter for consecutive same-address accesses
-output reg                stall_detected;     // Flag to prevent repeated warnings
+// Active when either enable signal asserts (cen is low-active, en is high-active)
+wire               mem_active = (~dmem_cen) | dmem_en;
+
+// Current word being addressed (combinational, used for partial writes and read display)
+wire        [15:0] mem_val = mem[dmem_addr];
 
 // RAM Read/Write Logic
-always @(posedge ram_clk)
-if (~ram_cen & ram_addr < (MEM_SIZE/2))
-begin
-    // ====== STALL DETECTION CHECK ======
-    // Check if we're accessing the same address as the previous two accesses
-    if (ram_addr == prev_addr && ram_addr == prev_prev_addr) begin
-        stall_counter <= stall_counter + 1;
-        
-        // Trigger warning on exactly the STALL_THRESHOLD access
-        if (stall_counter == STALL_THRESHOLD - 1 && !stall_detected) begin
-            $display("\n===============================================");
-            $display("*** STALL WARNING @ time %0t ***", $time);
-            $display("*** Same address accessed %0d times in a row ***", STALL_THRESHOLD);
-            $display("*** Address: 0x%04X ***", ram_addr);
-            $display("*** Possible infinite loop or stuck operation ***");
-            $display("===============================================\n");
-            stall_detected <= 1;
+//=====================
+always @(posedge dmem_clk) begin
+    if (mem_active) begin
+        if (dmem_addr < (MEM_SIZE/2)) begin
+
+            // Write operations
+            if (dmem_wen == 2'b00) begin
+                mem[dmem_addr] <= dmem_din;
+                if (VERBOSE >= 2) $display("[%0t] DMEM WRITE FULL: Addr=0x%04X, Data=0x%04X",
+                         $time, dmem_addr, dmem_din);
+            end
+            else if (dmem_wen == 2'b01) begin
+                mem[dmem_addr] <= {dmem_din[15:8], mem_val[7:0]};
+                if (VERBOSE >= 2) $display("[%0t] DMEM WRITE HIGH: Addr=0x%04X, Old=0x%04X, New=0x%04X",
+                         $time, dmem_addr, mem_val, {dmem_din[15:8], mem_val[7:0]});
+            end
+            else if (dmem_wen == 2'b10) begin
+                mem[dmem_addr] <= {mem_val[15:8], dmem_din[7:0]};
+                if (VERBOSE >= 2) $display("[%0t] DMEM WRITE LOW: Addr=0x%04X, Old=0x%04X, New=0x%04X",
+                         $time, dmem_addr, mem_val, {mem_val[15:8], dmem_din[7:0]});
+            end
+            // Read operation (wen == 2'b11)
+            else begin
+                // X-value check: warn if the stored word contains any unknown bits
+                if (^mem_val === 1'bx) begin
+                    if (VERBOSE >= 1) $display("[%0t] DMEM READ WARNING - Unknown (X) value at Addr=0x%04X, returning all X",
+                             $time, dmem_addr);
+                end
+                else begin
+                    if (VERBOSE >= 2) $display("[%0t] DMEM READ: Addr=0x%04X, Data=0x%04X",
+                             $time, dmem_addr, mem_val);
+                end
+            end
+
+            dmem_addr_reg <= dmem_addr;
+
         end
-    end else begin
-        // Different address accessed, reset counter
-        stall_counter <= 1;
-        stall_detected <= 0;
+        else begin
+            $display("[%0t] DMEM ACCESS OUT OF BOUNDS: Addr=0x%04X (Max=0x%04X)",
+                     $time, dmem_addr, (MEM_SIZE/2)-1);
+        end
     end
-    
-    // Update address history
-    prev_prev_addr <= prev_addr;
-    prev_addr <= ram_addr;
-    // ====== END STALL DETECTION CHECK ======
-
-    // Normal RAM operations (unchanged)
-    if      (ram_wen==2'b00) begin
-        mem[ram_addr] <= ram_din;
-        $display("[%0t] RAM WRITE FULL: Addr=0x%04X, Data=0x%04X", $time, ram_addr, ram_din);
-    end
-    else if (ram_wen==2'b01) begin
-        mem[ram_addr] <= {ram_din[15:8], mem_val[7:0]};
-        $display("[%0t] RAM WRITE HIGH: Addr=0x%04X, Old=0x%04X, New=0x%04X", 
-                 $time, ram_addr, mem_val, {ram_din[15:8], mem_val[7:0]});
-    end
-    else if (ram_wen==2'b10) begin
-        mem[ram_addr] <= {mem_val[15:8], ram_din[7:0]};
-        $display("[%0t] RAM WRITE LOW: Addr=0x%04X, Old=0x%04X, New=0x%04X", 
-                 $time, ram_addr, mem_val, {mem_val[15:8], ram_din[7:0]});
-    end
-    else begin
-        $display("[%0t] RAM READ: Addr=0x%04X, Data=0x%04X", $time, ram_addr, mem_val);
-    end
-    
-    ram_addr_reg <= ram_addr;
-end
-else if (~ram_cen) begin
-    $display("[%0t] RAM ACCESS OUT OF BOUNDS: Addr=0x%04X (Max=0x%04X)", 
-             $time, ram_addr, (MEM_SIZE/2)-1);
 end
 
-assign ram_dout = mem[ram_addr_reg];
+// Output: combinational read from registered address.
+// If the stored word has any X bits, propagate all-X so the caller sees corruption.
+assign dmem_dout = (^mem[dmem_addr_reg] === 1'bx) ? 16'hxxxx : mem[dmem_addr_reg];
 
 // Initialize RAM to zero
-//======================
+//=======================
 integer i;
 initial begin
-    for (i = 0; i < (MEM_SIZE/2); i = i + 1) begin
-        mem[i] = 16'h0000;
-    end
-    $display("RAM: Initialized %d words (%d bytes)", MEM_SIZE/2, MEM_SIZE);
-    
-    // Initialize stall detection
-    prev_addr = {(ADDR_MSB+1){1'b1}};      // Set to invalid address
-    prev_prev_addr = {(ADDR_MSB+1){1'b1}}; // Set to invalid address
-    stall_counter = 0;
-    stall_detected = 0;
+    for (i = 0; i < (MEM_SIZE/2); i = i + 1)
+        mem[i] = 16'hxxxx;
+    mem[MEM_SIZE] = 16'h0000;
+    mem[0] = 16'h0000;
+    dmem_addr_reg = {(ADDR_MSB+1){1'b0}};
+    if (VERBOSE >= 1) $display("DMEM: Initialized %0d words (%0d bytes)", MEM_SIZE/2, MEM_SIZE);
 end
 
 endmodule // ram
@@ -210,7 +209,7 @@ endmodule // ram
 module mmio_peripheral #(
     parameter INPUT_FILE = "input.hex",
     parameter OUTPUT_FILE = "out.txt",
-    parameter VERBOSE = 1
+    parameter VERBOSE = 0
 )(
     // Clock and reset
     input  wire        mclk,
@@ -232,7 +231,6 @@ module mmio_peripheral #(
 //============================================================================
 localparam MMIO_INPUT  = 14'h01;  // Input address (reads from input.hex)
 localparam MMIO_OUTPUT = 14'h03;  // Output address (writes to output.hex)
-localparam MMIO_TRAP   = 14'h05;  // Trap address (triggers cpu_trap)
 
 //============================================================================
 // Internal Registers and Signals
@@ -254,8 +252,7 @@ wire is_mmio_output      = (per_addr == MMIO_OUTPUT) || (per_addr == (MMIO_OUTPU
 wire is_mmio_output_lower= (per_addr == MMIO_OUTPUT);
 wire is_mmio_output_upper= (per_addr == (MMIO_OUTPUT + 16'h0001));
 
-wire is_mmio_trap        = (per_addr == MMIO_TRAP);
-wire is_mmio_access      = is_mmio_input | is_mmio_output | is_mmio_trap;
+wire is_mmio_access      = is_mmio_input | is_mmio_output ;
 
 // Peripheral data output register
 reg [15:0] per_dout_reg;
@@ -288,8 +285,6 @@ end
 // File Operations
 //============================================================================
 
-
-
 // File initialization task
 task init_files;
 begin
@@ -301,17 +296,17 @@ begin
         if (input_file == 0) begin
             $display("MMIO ERROR: Could not open input file %s", INPUT_FILE);
         end else begin
-            $display("MMIO: Opened input file %s", INPUT_FILE);
+            if (VERBOSE >= 1) $display("MMIO: Opened input file %s", INPUT_FILE);
         end
     end
-    
+
     // Open output file for writing
     if (OUTPUT_FILE != "") begin
         output_file = $fopen(OUTPUT_FILE, "w");
         if (output_file == 0) begin
             $display("MMIO ERROR: Could not open output file %s", OUTPUT_FILE);
         end else begin
-            $display("MMIO: Opened output file %s", OUTPUT_FILE);
+            if (VERBOSE >= 1) $display("MMIO: Opened output file %s", OUTPUT_FILE);
         end
     end
 end
@@ -331,13 +326,8 @@ always @(negedge mclk) begin
                     if (VERBOSE) $display("MMIO: Wrote 0x%04x to output file", per_din);
                 end
             end
-            else if (is_mmio_trap) begin
-                // Trigger trap
-                trap_triggered <= 1'b1;
-                if (VERBOSE) $display("MMIO: Trap triggered by write to 0x%04x at time %t", per_addr, $time);
-            end
             else if (is_mmio_input) begin
-                if (VERBOSE) $display("MMIO: Warning - write to input address ignored");
+                if (VERBOSE) $display("MMIO: Warning - write to input address ignored, 0x%04x", per_addr);
             end
         end
         else begin  // Read operation
@@ -404,12 +394,6 @@ always @(negedge mclk) begin
                     end
                 end
             end
-            else if (is_mmio_trap) begin
-                // Trigger trap
-                trap_triggered <= 1'b1;
-                per_dout_reg <= 16'hDEAD;
-                if (VERBOSE) $display("MMIO: Trap triggered by read from 0x%04x at time %t", per_addr, $time);
-            end
             else if (is_mmio_output) begin
                 // Output read returns 0
                 per_dout_reg <= 16'h0000;
@@ -448,23 +432,6 @@ always @(posedge trap_triggered) begin
         if (output_file != 0) begin
             $fclose(output_file);
             if (VERBOSE) $display("MMIO: Closed output file");
-        end
-    end
-end
-
-//============================================================================
-// Debug Monitoring
-//============================================================================
-
-// Debug: Monitor Peripheral Access
-always @(posedge mclk) begin
-    if (per_en && is_mmio_access && VERBOSE) begin
-        if (|per_we) begin  // Write operation
-            $display("[%0t] MMIO WRITE: Addr=0x%04X, Data=0x%04X, WE=%b", 
-                     $time, per_addr, per_din, per_we);
-        end else begin  // Read operation
-            $display("[%0t] MMIO READ:  Addr=0x%04X, Data=0x%04X", 
-                     $time, per_addr, per_dout_reg);
         end
     end
 end

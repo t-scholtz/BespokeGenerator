@@ -92,8 +92,9 @@ wire               mmio_trap;
 //============================================================================
 rom #(
     .ADDR_MSB(`PMEM_MSB),
-    .MEM_SIZE(`PMEM_SIZE), 
-    .CODE_FILE(CODE_FILE)
+    .MEM_SIZE(`PMEM_SIZE),
+    .CODE_FILE(CODE_FILE),
+    .VERBOSE(VERBOSE)
 ) pmem_0 (
     // Outputs
     .ram_dout    (pmem_dout),
@@ -111,18 +112,18 @@ rom #(
 //============================================================================
 ram #(
     .ADDR_MSB(`DMEM_MSB),
-    .MEM_SIZE(`DMEM_SIZE)
+    .MEM_SIZE(`DMEM_SIZE),
+    .VERBOSE(VERBOSE)
 ) dmem_0 (
     // Outputs
-    .ram_dout    (dmem_dout),
-    .stall_detected (stall_detected),
+    .dmem_dout    (dmem_dout),
     
     // Inputs
-    .ram_addr    (dmem_addr),
-    .ram_cen     (dmem_cen),
-    .ram_clk     (mclk), 
-    .ram_din     (dmem_din),
-    .ram_wen     (dmem_wen)
+    .dmem_addr    (dmem_addr),
+    .dmem_cen     (dmem_cen),
+    .dmem_clk     (mclk), 
+    .dmem_din     (dmem_din),
+    .dmem_wen     (dmem_wen)
 );
 
 //============================================================================
@@ -206,7 +207,7 @@ assign irq_in = 14'h0000;
 
 // CPU trap detection (PC reaches 0xFFFF OR MMIO trap triggered)
 // Note: Using pmem_addr as substitute for inst_pc - timing may be slightly different
-assign cpu_trap = (pmem_addr == 16'hFFFF) || mmio_trap || stall_detected|x_prop_PC ;
+assign cpu_trap =  mmio_trap || stall_detected|x_prop_PC ;
 
 //============================================================================
 // Generate Waveform
@@ -216,7 +217,7 @@ initial begin
     wait(resetn == 1);
     $dumpfile(VCD_FILE);
     $dumpvars(0, cpu_core);
-    $display("[%0t] Waveform dump started: %s", $time, VCD_FILE);
+    if (VERBOSE >= 1) $display("[%0t] Waveform dump started: %s", $time, VCD_FILE);
     x_prop_PC = 0;
     count = 0;                 // Countdown timer after seeing 3fff
     last_executed_pc = 0;   
@@ -244,21 +245,21 @@ end
 // Infinite loop detection state
 
 // Debug: Monitor Basic Instruction Execution (simplified)
-always @(pmem_addr) begin
-    if (VERBOSE && !pmem_cen) begin  // Only when actually fetching from program memory
+always @(pmem_addr or pmem_dout) begin
+    if (~pmem_cen && VERBOSE >= 2) begin  // Only when actually fetching from program memory
         $display("[%0t] INSTRUCTION FETCH: PC=0x%04X, Inst=0x%04X",
                 $time,
                 (pmem_addr << 1) + 16'h4000,
                 pmem_dout);
     end
 
-    
+
     if (pmem_dout == 16'h3fff && count == 0 && !pmem_cen) begin
         // First time seeing 3fff - start countdown window
         last_executed_pc <= pmem_addr;
         count <= 10;
-        if (VERBOSE) $display("[%0t] Detected 3fff (jmp $) at PC=0x%04X, starting countdown", $time, pmem_addr);
-            if (^pmem_addr === 1'bx ) begin
+        if (VERBOSE >= 1) $display("[%0t] Detected 3fff (jmp $) at PC=0x%04X, starting countdown", $time, pmem_addr);
+        if (^pmem_addr === 1'bx ) begin
             x_prop_PC <= 1;
             $display("[%0t] 3fff + X-progation to PC - callsing stall", $time); 
         end
@@ -268,10 +269,17 @@ always @(pmem_addr) begin
         x_prop_PC <= 1;
         $display("[%0t] Detected inf jump at PC=0x%04X, triggering stall", $time, pmem_addr); 
     end 
-    // if (^pmem_addr === 1'bx && !pmem_cen) begin
-    //     //x_prop_PC <= 1;
-    //     $display("[%0t] Detected X propagation to PC!!!", $time); 
-    // end
+    
+end
+
+always @(dmem_addr) begin
+    if (!dmem_cen && VERBOSE >= 2) begin  // Only when actually fetching from program memory
+        $display("[%0t] Data FETCH: PC=0x%04X, Inst=0x%04X",
+                $time,
+                (dmem_addr << 1) + 16'h4000,
+                dmem_dout);
+    end
+
 end
 
 // Countdown timer - separate always block for cleaner logic
@@ -295,7 +303,7 @@ end
 always @(posedge puc_rst) begin
     if (VERBOSE) $display("[%0t] === RESET ASSERTED ===", $time);
     if(reset) begin
-        if (VERBOSE) $display("[%0t] Second Reset detected, stalling early", $time);
+        $display("[%0t] Second Reset detected, stalling early", $time);
         x_prop_PC <= 1;
     end else begin
         reset = 1;
@@ -309,7 +317,7 @@ end
 // Debug: Monitor Program Counter Changes (simplified)
 reg [15:0] prev_pmem_addr;
 always @(posedge mclk) begin
-    if (pmem_addr != prev_pmem_addr && VERBOSE > 1 && !pmem_cen) begin
+    if (pmem_addr != prev_pmem_addr && VERBOSE >= 2 && !pmem_cen) begin
         $display("[%0t] PC CHANGE: 0x%04X -> 0x%04X", $time, prev_pmem_addr, pmem_addr);
         prev_pmem_addr = pmem_addr;
     end
@@ -325,9 +333,9 @@ always @(posedge cpu_trap) begin
     end
 end
 
-// Debug: Cycle-by-cycle status (only if VERBOSE > 1 to reduce noise)
+// Debug: Cycle-by-cycle status (only if VERBOSE >= 2 to reduce noise)
 always @(posedge mclk) begin
-    if (VERBOSE > 2) begin
+    if (VERBOSE >= 2) begin
         $display("=== CYCLE DEBUG @ time %t ===", $time);
         $display("CPU Status: reset=%b, mclk=%b", puc_rst, mclk);
         $display("CLOCKS: aclk_en=%b, smclk_en=%b", aclk_en, smclk_en);

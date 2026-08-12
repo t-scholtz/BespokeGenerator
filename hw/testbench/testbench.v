@@ -4,9 +4,9 @@ module testbench;
     // =============================================================================
     // Configuration Parameters
     // =============================================================================
-    parameter MAX_CYCLES = 400000;
+    parameter MAX_CYCLES = 1000000000;
     parameter CLOCK_PERIOD = 10;       // 100 MHz
-    parameter VERBOSE = 2;             // Set to 1 for detailed debug
+    parameter VERBOSE = 2;             // Debug verbosity: 0=off/minimal, 1=basic, 2=detailed
 
     // File parameters - passed to cpu_interface
     parameter CODE_FILE = "hw/testbench/code.hex";

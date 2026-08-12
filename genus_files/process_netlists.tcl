@@ -5,11 +5,14 @@
 
 # ---- Input settings ----
 set input_netlist "netlist.v"
-set top_module   "picorv32"
+# top_module can be overridden by a wrapper script (see gen_data.py)
+if {![info exists top_module]} {
+    set top_module "picorv32"
+}
 
 # ---- Tech + lib setup ----
-set tech_lib     "tcbn65gplusbc0d88.lib"
-set sim_cells    "simcells.v"
+set tech_lib     "lib/tcbn65gplusbc0d88.lib"
+set sim_cells    "lib/simcells.v"
 set results_dir  "./results"
 
 # Create results dir if not exists
