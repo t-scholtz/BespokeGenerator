@@ -1,11 +1,11 @@
 Comparison Test: edn
-Timestamp: Fri Aug  7 04:35:46 2026
+Timestamp: Mon Nov  9 21:10:41 2026
 
-Total runs: 20
-Successful comparisons: 20
+Total runs: 10
+Successful comparisons: 10
 Core failures: 0
 Bespoke failures: 0
 
-Matches: 0
-Mismatches: 20
-Match rate: 0.00%
+Matches: 10
+Mismatches: 0
+Match rate: 100.00%

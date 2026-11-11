@@ -9,11 +9,13 @@ import subprocess
 import tempfile
 import concurrent.futures
 import glob
+import json
 
 # Configuration
-RESULTS_DIR = "bespoke_gen/results"
+RESULTS_DIR = os.environ.get("BESPOKE_RESULTS", "bespoke_gen/results")
 TEMP_DIR = "bespoke_gen/temp"
 GATE_COUNT_SCRIPT = "scripts/gate_count.py"
+CLEAN_NETLIST_SCRIPT = "scripts/clean_netList.sh"
 INPUT_HEX_PATH = "hw/testbench/input.hex"
 INPUT_FILE = "hw/testbench/input.hex"
 BESPOKE_PROCESSORS_DIR = "hw/processors"
@@ -36,6 +38,57 @@ original_gate_count = 15795
 failed_tests = {}
 test_results = []
 
+def get_gate_count(netlist_path):
+    """Sanitize a netlist with clean_netList.sh and count its gates with
+    gate_count.py. clean_netList.sh edits the file in place (strips escaped
+    identifiers and $print debug blocks left by yosys' write_verilog), so
+    callers should pass a throwaway copy rather than a live build file."""
+    subprocess.run(["bash", CLEAN_NETLIST_SCRIPT, netlist_path], check=False)
+    result = subprocess.run(
+        ["python3", GATE_COUNT_SCRIPT, netlist_path],
+        capture_output=True, text=True, check=False,
+    )
+    for line in result.stdout.splitlines():
+        if line.startswith("Total gates found:"):
+            try:
+                return int(line.split(":", 1)[1].strip())
+            except ValueError:
+                break
+    return 0
+
+def resynthesize_bespoke(arch, core, bespoke_path):
+    """Run the core's clean_netlist.ys yosys script to actually strip the
+    dead gates that generate_optimized_netlist() only tied off/disconnected,
+    then re-sanitize the yosys output with clean_netList.sh.
+
+    This replicates the `make clean_bespoke` target directly instead of
+    going through make, because that target depends on output/waveform.vcd
+    (Makefile:99) which the parallel per-case runner in run_netlist_case()
+    no longer produces at that path - make would fail with "No rule to
+    make target", but since callers used to invoke it via os.system() with
+    no return-code check, that failure was silently swallowed and the
+    bespoke netlist never actually got resynthesized.
+    """
+    clean_netlist_ys = f"hw/cores/{arch}/{core}/buildFiles/clean_netlist.ys"
+    clean_bespoke_path = f"hw/cores/{arch}/{core}/netlist/clean_bespoke.v"
+
+    if os.path.exists(clean_bespoke_path):
+        os.remove(clean_bespoke_path)
+
+    yosys_result = subprocess.run(
+        ["yosys", "-s", clean_netlist_ys],
+        capture_output=True, text=True, check=False,
+    )
+    if yosys_result.returncode != 0 or not os.path.exists(clean_bespoke_path):
+        print(f"ERROR: yosys resynthesis failed for {bespoke_path}")
+        print(yosys_result.stdout[-2000:])
+        print(yosys_result.stderr[-2000:])
+        return False
+
+    shutil.move(clean_bespoke_path, bespoke_path)
+    subprocess.run(["bash", CLEAN_NETLIST_SCRIPT, bespoke_path], check=False)
+    return True
+
 def setup_environment():
     # Clean
     os.system("make clean")
@@ -48,7 +101,15 @@ def setup_environment():
     if os.path.exists(RESULTS_DIR):
         shutil.rmtree(RESULTS_DIR)
     os.makedirs(RESULTS_DIR)
-    
+
+    # Gate count of the unmodified netlist, used as the baseline for
+    # per-test gate reduction percentages in the summary report.
+    global original_gate_count
+    original_netlist_copy = os.path.join(RESULTS_DIR, "original_netlist.v")
+    shutil.copy(base, original_netlist_copy)
+    original_gate_count = get_gate_count(original_netlist_copy)
+    print(f"Original netlist gate count: {original_gate_count}")
+
     # Clean and create temp directory for waveforms
     if os.path.exists(TEMP_DIR):
         shutil.rmtree(TEMP_DIR)
@@ -148,15 +209,40 @@ def run_single_test(test, test_dir, split_files, source_dir):
     processor.parse_netlist(base)
     processor.parse_all_vcds(TEMP_DIR)
     processor.generate_optimized_netlist(base, bespoke)
-    os.system(f"make clean_bespoke ARCH={arch} CORE={core}")
+
+    # Save the raw bespoke processor (dead gates tied off/disconnected but
+    # still physically present) before the resynthesis step below
+    # overwrites `bespoke` with the optimized version.
+    raw_bespoke_path = os.path.join(result_dir, f"{base_name}_raw.v")
+    os.system(f"cp {bespoke} {raw_bespoke_path}")
+
+    resynth_ok = resynthesize_bespoke(arch, core, bespoke)
 
     generation_time = time.time() - generation_start
     print(f"Bespoke generation for {test} took {generation_time:.2f}s "
           f"({count} cases, {MAX_WORKERS} workers)")
 
-    # Save bespoke processor to results
-    os.system(f"cp {bespoke} {result_dir}/{base_name}.v")
-    print(f"Bespoke processor saved to: {result_dir}/{base_name}.v")
+    # Save the finalized bespoke processor (resynthesized by yosys, with
+    # dead gates actually removed rather than just tied off).
+    final_bespoke_path = os.path.join(result_dir, f"{base_name}.v")
+    os.system(f"cp {bespoke} {final_bespoke_path}")
+    print(f"Bespoke processor saved to: {final_bespoke_path}")
+    print(f"Raw (pre-resynthesis) bespoke processor saved to: {raw_bespoke_path}")
+    if not resynth_ok:
+        print(f"WARNING: yosys resynthesis failed for {test} - "
+              f"'{final_bespoke_path}' is actually the raw, non-optimized netlist")
+
+    # Gate counts for both versions. clean_netList.sh + gate_count.py are
+    # run on the results-dir copies so the live build files are untouched.
+    raw_gate_count = get_gate_count(raw_bespoke_path)
+    final_gate_count = get_gate_count(final_bespoke_path)
+    gate_reduction_percent = (
+        ((original_gate_count - final_gate_count) / original_gate_count) * 100
+        if original_gate_count else 0.0
+    )
+    print(f"Raw bespoke gate count: {raw_gate_count}")
+    print(f"Final bespoke gate count: {final_gate_count} "
+          f"({gate_reduction_percent:.2f}% reduction vs original {original_gate_count})")
 
     # Get the source code file (original hex file)
     source_files = [f for f in os.listdir(source_dir) if f.endswith('.hex')]
@@ -191,15 +277,31 @@ def run_single_test(test, test_dir, split_files, source_dir):
                 'status': 'PASSED',
                 'match_rate': success_rate,
                 'generation_time_sec': generation_time,
+                'raw_gate_count': raw_gate_count,
+                'final_gate_count': final_gate_count,
+                'gate_reduction_percent': gate_reduction_percent,
+                'resynth_ok': resynth_ok,
             }
         else:
-            print(f"✗ Test {test} FAILED - Bespoke processor has mismatches")
-            failed_tests[base_name] = f"Match rate: {success_rate:.2f}%"
+            r = fuzz.results
+            if r['core_failures']:
+                why = f"original core did not finish {r['core_failures']} input(s)"
+            elif r['bespoke_failures']:
+                why = f"bespoke core did not finish {r['bespoke_failures']} input(s)"
+            else:
+                why = f"outputs differ on {r['mismatches']} input(s)"
+            print(f"✗ Test {test} FAILED - {why}")
+            failed_tests[base_name] = f"Match rate: {success_rate:.2f}%; {why}"
             return {
                 'test_name': base_name,
                 'status': 'FAILED',
+                'reason': why,
                 'match_rate': success_rate,
                 'generation_time_sec': generation_time,
+                'raw_gate_count': raw_gate_count,
+                'final_gate_count': final_gate_count,
+                'gate_reduction_percent': gate_reduction_percent,
+                'resynth_ok': resynth_ok,
             }
 
     except Exception as e:
@@ -210,13 +312,18 @@ def run_single_test(test, test_dir, split_files, source_dir):
 
 def run_tests():
     """For each program dir we generate a bespoke processor"""
-    DIR = f"bespoke_gen/testFiles/{arch}/"
+    # BESPOKE_TESTFILES and BESPOKE_TARGETS let the top-level recast.py use the
+    # vectors from BSG_Project directly and restrict a run to chosen targets.
+    DIR = os.environ.get("BESPOKE_TESTFILES", f"bespoke_gen/testFiles/{arch}/")
     if not os.path.isdir(DIR):
         print(f"Error: Testfiles directory not found: {arch}")
         sys.exit(1)
     
     # Gather test directories
-    test_list = [d for d in os.listdir(DIR) if os.path.isdir(os.path.join(DIR, d))]
+    test_list = sorted(d for d in os.listdir(DIR) if os.path.isdir(os.path.join(DIR, d)))
+    only = [t for t in os.environ.get("BESPOKE_TARGETS", "").split(",") if t]
+    if only:
+        test_list = [t for t in test_list if t in only]
     
     print("#" * 60)
     print(f"Running {len(test_list)} tests with multi run approach | {time.ctime()}")
@@ -249,6 +356,9 @@ def run_tests():
         
         if result:
             test_results.append(result)
+            # Lets monitor.py show this verdict before the end-of-run summary exists.
+            with open(os.path.join(RESULTS_DIR, result['test_name'], "result.json"), "w") as f:
+                json.dump(result, f)
         else:
             print(f"Test {test} failed")
     # Generate final summary
@@ -270,6 +380,8 @@ def generate_summary_report():
     failed_tests_count = sum(1 for r in test_results if r.get('status') == 'FAILED')
     avg_match_rate = sum(r.get('match_rate', 0) for r in test_results) / total_tests if total_tests > 0 else 0
     avg_generation_time = sum(r.get('generation_time_sec', 0) for r in test_results) / total_tests if total_tests > 0 else 0
+    avg_final_gate_count = sum(r.get('final_gate_count', 0) for r in test_results) / total_tests if total_tests > 0 else 0
+    avg_gate_reduction = sum(r.get('gate_reduction_percent', 0) for r in test_results) / total_tests if total_tests > 0 else 0
 
     print(f"Architecture: {arch}")
     print(f"Core: {core}")
@@ -278,14 +390,20 @@ def generate_summary_report():
     print(f"Failed: {failed_tests_count}")
     print(f"Average match rate: {avg_match_rate:.2f}%")
     print(f"Average generation time: {avg_generation_time:.2f}s")
+    print(f"Original gate count: {original_gate_count}")
+    print(f"Average final bespoke gate count: {avg_final_gate_count:.1f}")
+    print(f"Average gate reduction: {avg_gate_reduction:.2f}%")
 
     # Per-test summary
     print(f"\nPer-test results:")
     for result in test_results:
         status_symbol = "✓" if result.get('status') == 'PASSED' else "✗"
+        resynth_warning = "" if result.get('resynth_ok', True) else " [RESYNTH FAILED - final == raw]"
         print(f"  {status_symbol} {result['test_name']}: {result.get('match_rate', 0):.2f}% match rate, "
-              f"generated in {result.get('generation_time_sec', 0):.2f}s")
-    
+              f"generated in {result.get('generation_time_sec', 0):.2f}s, "
+              f"gates raw/final: {result.get('raw_gate_count', 0)}/{result.get('final_gate_count', 0)} "
+              f"({result.get('gate_reduction_percent', 0):.2f}% reduction){resynth_warning}")
+
     # Failed tests summary
     if failed_tests:
         print(f"\nFailed tests details:")
@@ -304,14 +422,24 @@ def generate_summary_report():
         f.write(f"Passed: {passed_tests}\n")
         f.write(f"Failed: {failed_tests_count}\n")
         f.write(f"Average match rate: {avg_match_rate:.2f}%\n")
-        f.write(f"Average generation time: {avg_generation_time:.2f}s\n\n")
+        f.write(f"Average generation time: {avg_generation_time:.2f}s\n")
+        f.write(f"Original gate count: {original_gate_count}\n")
+        f.write(f"Average final bespoke gate count: {avg_final_gate_count:.1f}\n")
+        f.write(f"Average gate reduction: {avg_gate_reduction:.2f}%\n\n")
 
         f.write(f"Per-test results:\n")
+        f.write("test_name,status,match_rate_percent,generation_time_sec,raw_gate_count,"
+                 "final_gate_count,gate_reduction_percent,resynth_ok\n")
         for result in test_results:
-            f.write(f"  {result['test_name']}: {result.get('status', 'UNKNOWN')} "
-                     f"({result.get('match_rate', 0):.2f}%), "
-                     f"generated in {result.get('generation_time_sec', 0):.2f}s\n")
-        
+            f.write(f"{result['test_name']},"
+                     f"{result.get('status', 'UNKNOWN')},"
+                     f"{result.get('match_rate', 0):.2f},"
+                     f"{result.get('generation_time_sec', 0):.2f},"
+                     f"{result.get('raw_gate_count', 0)},"
+                     f"{result.get('final_gate_count', 0)},"
+                     f"{result.get('gate_reduction_percent', 0):.2f},"
+                     f"{result.get('resynth_ok', True)}\n")
+
         if failed_tests:
             f.write(f"\nFailed tests:\n")
             for test, reason in failed_tests.items():

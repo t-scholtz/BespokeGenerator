@@ -3,12 +3,14 @@ import os
 import re
 import shutil
 import subprocess
+from datetime import datetime
 
 # Paths
-NETLIST_DIR = "netLists"
+NETLIST_DIR = "netlists"
 RESULTS_DIR = "results"
 DATA_DIR    = "data"
 TCL_SCRIPT  = "process_netlists.tcl"
+TIMING_LOG  = "synthesis_times.log"
 
 # Files/dirs that Genus creates and we don't need
 GENUS_JUNK_FILES = [".rs_tims.tstamp", "netlist.v", "run_config.tcl"]
@@ -58,6 +60,8 @@ def run_genus_for_netlists():
         print("No .v files found in " + NETLIST_DIR)
         return
 
+    timings = []
+
     for fname in netlists:
         fpath = os.path.join(NETLIST_DIR, fname)
         name  = os.path.splitext(fname)[0]
@@ -77,10 +81,18 @@ def run_genus_for_netlists():
             f.write('set top_module "'+top_module+'"\n')
             f.write('source '+TCL_SCRIPT+'\n')
 
+        start = datetime.now()
         retcode = subprocess.call(["genus", "-f", "run_config.tcl"])
+        elapsed = datetime.now() - start
+        timings.append((fname, elapsed, retcode))
+        print("Genus run for "+fname+" took "+str(elapsed))
 
         if retcode != 0:
             print("[WARN] Genus returned non-zero for "+fname)
+
+        # Write after every run so completed timings survive a crash/interrupt
+        # on a later netlist instead of being lost until the whole batch finishes.
+        write_timing_log(timings)
 
         # Move results to data/<name>/  (overwrite if already exists)
         out_dir = os.path.join(DATA_DIR, name)
@@ -93,6 +105,18 @@ def run_genus_for_netlists():
             print("[WARN] No results dir found after running "+fname)
 
         cleanup_genus_files()
+
+    write_timing_log(timings)
+
+
+def write_timing_log(timings):
+    """Write a log file listing the Genus synthesis time for each netlist."""
+    log_path = os.path.join(DATA_DIR, TIMING_LOG)
+    with open(log_path, "w") as f:
+        for fname, elapsed, retcode in timings:
+            status = "" if retcode == 0 else " [FAILED, retcode="+str(retcode)+"]"
+            f.write(fname+": "+str(elapsed)+status+"\n")
+    print("\nTiming log saved to "+log_path)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ import sys
 import csv
 import shutil
 import re
+import tempfile
+import concurrent.futures
 from pathlib import Path
 import snip
 import glob
@@ -18,13 +20,18 @@ RESULTS_DIR = "fuzz_bespoke_gen/results"
 TEMP_DIR = "fuzz_bespoke_gen/temp"
 GATE_COUNT_SCRIPT = "scripts/gate_count.py"
 BESPOKE_V = "hw/gateNetList/bespoke.v"
-INPUT_HEX_PATH = "hw/testbench/input.hex"
 INPUT_FILES = "fuzz_bespoke_gen/input"
 BESPOKE_PROCESSORS_DIR = "hw/processors"
 BITS = 32
-TEST_NUM = 50
+TEST_NUM = 1000
 PROGRESSION = True  # Choose if want intermediate steps produced into netlists
-PROGRESSION_RATE = 25  # Generate bespoke every N inputs (1 = every input, 5 = every 5th input)
+PROGRESSION_RATE = 50  # Generate bespoke every N inputs (1 = every input, 5 = every 5th input)
+
+TIMEOUT = 10000  # Per-run vvp timeout, in seconds
+
+# Number of fuzzing cases to run concurrently.
+# Override with the FUZZ_EST_WORKERS env var if needed.
+MAX_WORKERS = max(1, int(os.environ.get("FUZZ_EST_WORKERS", os.cpu_count() or 8)))
 
 # Global variables
 arch = "msp430"
@@ -68,20 +75,6 @@ def setup_environment():
     print(f"Progression mode: {'Enabled' if PROGRESSION else 'Disabled'}")
     if PROGRESSION:
         print(f"Progression rate: Generate bespoke every {PROGRESSION_RATE} input(s)")
-
-def check_test_finished():
-    
-    result_file = "output/test_result.txt"
-    if not os.path.exists(result_file):
-        return False
-    
-    try:
-        with open(result_file, 'r') as f:
-            result = f.readline().strip()
-            print(result)
-            return "trapped" in result
-    except:
-        return False
 
 def read_gate_count(path):
     try:
@@ -191,19 +184,46 @@ def get_input_files(tests_dir):
     input_files = [f for f in os.listdir(tests_dir) if f.endswith('.hex')]
     return input_files
 
-def copy_waveform_to_temp(input_filename, test_name):
-    """Copy waveform.vcd to temp directory with input filename."""
-    waveform_src = "output/waveform.vcd"
-    if os.path.exists(waveform_src):
-        # Remove .txt extension and add .vcd
-        base_name = input_filename.replace('.txt', '')
-        waveform_dst = os.path.join(TEMP_DIR, f"{test_name}_{base_name}.vcd")
-        shutil.copy2(waveform_src, waveform_dst)
-        print(f"    Saved waveform: {waveform_dst}")
-        return True
-    else:
-        print(f"    Warning: No waveform.vcd found for {input_filename}")
-        return False
+def run_fuzz_case(vvp_abs, code_hex_path, input_path, test_base_name, input_file):
+    """Run one input file against the compiled netlist vvp in an isolated
+    scratch dir so it can run concurrently with other cases without racing
+    on the shared hw/testbench/ and output/ paths."""
+    work_dir = tempfile.mkdtemp(prefix="fuzz_", dir=TEMP_DIR)
+    try:
+        os.makedirs(os.path.join(work_dir, "hw", "testbench"), exist_ok=True)
+        os.makedirs(os.path.join(work_dir, "output"), exist_ok=True)
+        shutil.copy2(code_hex_path, os.path.join(work_dir, "hw", "testbench", "code.hex"))
+        shutil.copy2(input_path, os.path.join(work_dir, "hw", "testbench", "input.hex"))
+
+        try:
+            subprocess.run(["vvp", vvp_abs], cwd=work_dir, capture_output=True,
+                            text=True, timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return {"input_file": input_file, "success": False, "waveform_saved": False,
+                    "error": "timeout"}
+
+        result_path = os.path.join(work_dir, "output", "test_result.txt")
+        finished = False
+        if os.path.exists(result_path):
+            with open(result_path, 'r') as f:
+                finished = "trapped" in f.readline().strip()
+
+        if not finished:
+            return {"input_file": input_file, "success": False, "waveform_saved": False}
+
+        waveform_saved = False
+        waveform_src = os.path.join(work_dir, "output", "waveform.vcd")
+        if os.path.exists(waveform_src):
+            waveform_dst = os.path.join(
+                TEMP_DIR, f"{test_base_name}_{input_file.replace('.txt', '')}.vcd")
+            shutil.copy2(waveform_src, waveform_dst)
+            waveform_saved = True
+
+        return {"input_file": input_file, "success": True, "waveform_saved": waveform_saved}
+    except Exception as e:
+        return {"input_file": input_file, "success": False, "waveform_saved": False, "error": str(e)}
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
 
 def run_single_test(test_name, test_dir):
     """Run a single test case with fuzzing approach."""
@@ -216,10 +236,7 @@ def run_single_test(test_name, test_dir):
     os.makedirs(bespoke_dir, exist_ok=True)
     
     print(f"Running test: {test_name} | {time.ctime()}")
-    
-    # Copy Test code into test bench
-    os.system(f"cp {test_dir} hw/testbench/code.hex")
-    
+
     # Get input files for fuzzing
     input_files = get_input_files(INPUT_FILES)
     
@@ -229,7 +246,7 @@ def run_single_test(test_name, test_dir):
         os.makedirs(INPUT_FILES, exist_ok=True)
         # Generate test files
         for i in range(TEST_NUM):
-            filepath = os.path.join(INPUT_FILES, f"Test_{i}.txt")
+            filepath = os.path.join(INPUT_FILES, f"Test_{i}.hex")
             with open(filepath, "w") as f:
                 for _ in range(500):
                     max_val = (1 << BITS) - 1
@@ -241,32 +258,39 @@ def run_single_test(test_name, test_dir):
         
     num_runs = len(input_files)
     print(f"  Found {num_runs} input files for fuzzing")
-    
+
+    # Compile the netlist vvp binary once so parallel runs can invoke it
+    # directly instead of going through `make`, which would race on the
+    # shared hw/testbench/ and output/ paths.
+    subprocess.run(["make", "net", f"ARCH={arch}", f"CORE={core}"], check=True)
+    net_vvp_abs = os.path.abspath(f"output/{core}_netlist.vvp")
+
+    # `make clean_bespoke` (invoked later) lists output/waveform.vcd as a
+    # prerequisite; each run now happens in its own isolated work dir, so
+    # touch a placeholder here to satisfy that check.
+    Path("output/waveform.vcd").touch()
+
     successful_runs = 0
     waveforms_saved = 0
-    
-    # Run the test case multiple times with different inputs
-    for input_file in input_files:
-        input_path = os.path.join(INPUT_FILES, input_file)
-        
-        # Copy input file to hw/processor/input.hex
-        if os.path.exists(input_path):
-            shutil.copy2(input_path, INPUT_HEX_PATH)
-        else:
-            print(f"    Warning: Input file {input_path} not found, using empty input")
-            exit()
-        
-        # Run code on netlist to generate waveform for gate activity
-        os.system(f"make netlist ARCH={arch} CORE={core}")
-        
-        # Check if test finished
-        if check_test_finished():
-            successful_runs += 1
-            # Copy waveform to temp directory
-            if copy_waveform_to_temp(input_file, base_name):
-                waveforms_saved += 1
-        else:
-            print(f"    Warning: Run with {input_file} failed to finish")
+
+    print(f"  Running fuzzing cases with {MAX_WORKERS} parallel workers")
+    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        futures = {
+            pool.submit(run_fuzz_case, net_vvp_abs, test_dir,
+                        os.path.join(INPUT_FILES, input_file), base_name, input_file): input_file
+            for input_file in input_files
+        }
+        for done, future in enumerate(concurrent.futures.as_completed(futures), start=1):
+            input_file = futures[future]
+            result = future.result()
+            if result["success"]:
+                successful_runs += 1
+                if result["waveform_saved"]:
+                    waveforms_saved += 1
+                print(f"    [{done}/{num_runs}] {input_file}: trapped")
+            else:
+                reason = result.get("error", "did not finish")
+                print(f"    [{done}/{num_runs}] {input_file}: Warning: run failed ({reason})")
     
     if successful_runs == 0:
         print(f"ERROR: All runs failed for test '{base_name}'")

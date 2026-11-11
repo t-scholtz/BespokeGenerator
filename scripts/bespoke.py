@@ -14,7 +14,6 @@ from dataclasses import dataclass
 import os
 from typing import List, Dict, Set, Optional, Tuple
 from pathlib import Path
-import re
 import logging
 
 # Configure logging
@@ -58,7 +57,9 @@ class NetlistProcessor:
 
     def is_generated_wire(self, wire_name: str) -> bool:
         """Check if a wire is a Yosys-generated internal wire (pattern: _number_)"""
-        return bool(re.fullmatch(r'_\d+_', wire_name))
+        if len(wire_name) < 3 or wire_name[0] != '_' or wire_name[-1] != '_':
+            return False
+        return wire_name[1:-1].isdigit()
 
     def parse_netlist(self, netlist_path: str) -> None:
         """Parse the gate-level netlist file"""
@@ -186,24 +187,52 @@ class NetlistProcessor:
                 
                 parsing_values = False
                 value_changes = 0
-                
+
+                # Local aliases: avoid repeated attribute lookups in the hot loop below.
+                vcd_id_values = self.vcd_id_values
+                last_values: Dict[str, str] = {}
+
                 for line in file_iter:
-                    line = line.rstrip()
-                    
                     if not parsing_values:
+                        line = line.rstrip()
                         if line == "$dumpvars":
                             parsing_values = True
                             logger.info(f"Starting value capture for {len(self.wire_list)} wires")
                             continue
-                        
+
                         if line.startswith("$var wire"):
                             self._parse_vcd_wire(line)
                         elif line.startswith("$scope module"):
                             self._parse_vcd_module(line, file_iter)
-                    else:
-                        value_changes += 1
-                        self._parse_vcd_value_change(line)
-                
+                        continue
+
+                    # Value-change line, e.g. "0!" (scalar) or "b1010 !" / "#123" / "$end"
+                    # (the latter three are skipped, matching the previous behavior).
+                    value_changes += 1
+
+                    if not line:
+                        continue
+                    val = line[0]
+                    if val == '$' or val == '#' or val == 'b':
+                        continue
+
+                    line = line.rstrip()
+                    if len(line) < 2:
+                        continue
+                    vcd_id = line[1:]
+
+                    values = vcd_id_values.get(vcd_id)
+                    if values is None:
+                        continue
+
+                    # Inline equivalent of the old post-hoc cleaning pass: only keep a
+                    # value if it differs from the previous one (or is 'x'), so we never
+                    # store/grow lists with redundant consecutive duplicates.
+                    prev = last_values.get(vcd_id)
+                    if prev is None or val != prev or val == 'x':
+                        values.append(val)
+                    last_values[vcd_id] = val
+
                 logger.info(f"Processed {value_changes} value changes")
                 
         except Exception as e:
@@ -219,7 +248,11 @@ class NetlistProcessor:
             name = parts[4]
             
             if bit_width == 1:
-                self.vcd_id_values[vcd_id] = []
+                # Wires that are protected module parameters are never analyzed for
+                # constant-ness, so skip recording their value-change history (this
+                # matters most for signals like clk that toggle every cycle).
+                if name not in self.module_parameters:
+                    self.vcd_id_values[vcd_id] = []
                 if name in self.wire_list:
                     self.wire_list[name].add(vcd_id)
                 else:
@@ -248,31 +281,17 @@ class NetlistProcessor:
                     wire_name = self.modules[module_name].parts.get(param, "").strip()
                     
                     if wire_name and wire_name not in ["1'h1", "1'h0"]:
-                        self.vcd_id_values[vcd_id] = []
+                        if wire_name not in self.module_parameters:
+                            self.vcd_id_values[vcd_id] = []
                         if wire_name in self.wire_list:
                             self.wire_list[wire_name].add(vcd_id)
                         else:
                             self.wire_list[wire_name] = {vcd_id}
 
-    def _parse_vcd_value_change(self, line: str) -> None:
-        """Parse VCD value changes"""
-        if not line or line.startswith(('$', '#', 'b')):
-            return
-            
-        if len(line) >= 2:
-            val = line[0]
-            vcd_id = line[1:]
-            
-            if vcd_id in self.vcd_id_values:
-                self.vcd_id_values[vcd_id].append(val)
-
     def analyze_wires(self) -> None:
         """Analyze wires to identify constants and unused wires"""
         logger.info("Analyzing wire usage...")
-        
-        # Clean data - remove unnecessary changes (e.g., 0 -> 0) but preserve x transitions
-        self._clean_vcd_data()
-        
+
         # Identify constant wires and floating wires
         constant_generated = 0
         constant_named = 0
@@ -303,17 +322,6 @@ class NetlistProcessor:
         logger.info(f"Found {constant_generated} constant generated wires to optimize")
         logger.info(f"Found {constant_named} constant named wires (preserving)")
         logger.info(f"Found {len(self.floating_wires)} floating wires")
-
-    def _clean_vcd_data(self) -> None:
-        """Clean VCD data by removing unnecessary state transitions"""
-        for vcd_id in self.vcd_id_values:
-            values = self.vcd_id_values[vcd_id]
-            if len(values) > 1:
-                cleaned_values = [values[0]]
-                for i in range(1, len(values)):
-                    if values[i] != values[i-1] or values[i] == 'x':
-                        cleaned_values.append(values[i])
-                self.vcd_id_values[vcd_id] = cleaned_values
 
     def _validate_wire_consistency(self, wire: str, expected_changes: List[str]) -> None:
         """Validate that all VCD IDs for a wire have consistent values"""

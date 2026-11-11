@@ -1,0 +1,11 @@
+Comparison Test: matmult-int
+Timestamp: Mon Nov  9 21:40:17 2026
+
+Total runs: 10
+Successful comparisons: 10
+Core failures: 0
+Bespoke failures: 0
+
+Matches: 10
+Mismatches: 0
+Match rate: 100.00%

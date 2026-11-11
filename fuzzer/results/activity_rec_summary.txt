@@ -1,11 +1,11 @@
 Comparison Test: activity_rec
-Timestamp: Fri Aug  7 04:06:24 2026
+Timestamp: Mon Nov  9 15:26:15 2026
 
-Total runs: 20
-Successful comparisons: 20
+Total runs: 10
+Successful comparisons: 10
 Core failures: 0
 Bespoke failures: 0
 
-Matches: 20
+Matches: 10
 Mismatches: 0
 Match rate: 100.00%

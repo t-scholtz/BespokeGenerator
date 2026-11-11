@@ -12,8 +12,8 @@
 `define PMEM_AWIDTH      15
 `define PMEM_SIZE     49152
 
-`define DMEM_AWIDTH       10
-`define DMEM_SIZE       2048
+`define DMEM_AWIDTH       13
+`define DMEM_SIZE      10240
 
 `define PER_AWIDTH         8
 `define PER_SIZE         512

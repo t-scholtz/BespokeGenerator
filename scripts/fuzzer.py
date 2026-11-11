@@ -22,7 +22,7 @@ TIMEOUT = 10000
 
 # Number of (input file) comparisons to run concurrently.
 # Override with the FUZZER_WORKERS env var if needed.
-MAX_WORKERS = int(os.environ.get("FUZZER_WORKERS", os.cpu_count() or 8)//2)
+MAX_WORKERS = int(os.environ.get("FUZZER_WORKERS", os.cpu_count() or 8))
 
 BITS = 32
 

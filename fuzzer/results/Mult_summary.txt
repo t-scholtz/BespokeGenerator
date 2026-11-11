@@ -1,11 +1,11 @@
 Comparison Test: Mult
-Timestamp: Wed Aug 12 11:07:05 2026
+Timestamp: Mon Nov  9 15:10:58 2026
 
-Total runs: 20
-Successful comparisons: 20
+Total runs: 10
+Successful comparisons: 10
 Core failures: 0
 Bespoke failures: 0
 
-Matches: 20
+Matches: 10
 Mismatches: 0
 Match rate: 100.00%

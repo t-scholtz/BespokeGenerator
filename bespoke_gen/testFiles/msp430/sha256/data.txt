@@ -1,0 +1,36 @@
+ISA Coverage Report
+==================================================
+Source      : /home/tjscholtz/Desktop/BSG_Project/InputData/msp430/sha256/sha256.elf
+Architecture: msp430
+Instructions: 2523
+Canonical   : 20 / 50  (40.0%)
+
+Instruction frequency  [C]=canonical  [P]=pseudo:
+  add             637  ( 25.2%) [C]
+  rrc             514  ( 20.4%) [C]
+  bic             482  ( 19.1%) [C]
+  mov             480  ( 19.0%) [C]
+  bis              87  (  3.4%) [C]
+  xor              56  (  2.2%) [C]
+  mov.b            49  (  1.9%) [C]
+  addc             43  (  1.7%) [C]
+  cmp              36  (  1.4%) [C]
+  and              24  (  1.0%) [C]
+  push             21  (  0.8%) [C]
+  call             17  (  0.7%) [C]
+  jne              16  (  0.6%) [C]
+  ret              15  (  0.6%)
+  jnc              11  (  0.4%) [C]
+  sub               8  (  0.3%) [C]
+  jmp               7  (  0.3%) [C]
+  br                7  (  0.3%)
+  jeq               7  (  0.3%) [C]
+  subc              4  (  0.2%) [C]
+  jge               1  (  0.0%) [C]
+  jc                1  (  0.0%) [C]
+
+Canonical instructions NOT seen (30):
+  add.b  addc.b  and.b  bic.b  bis.b  bit  bit.b  cmp.b
+  dadd  dadd.b  jc.b  jeq.b  jge.b  jl  jl.b  jmp.b
+  jn  jn.b  jnc.b  jne.b  push.b  reti  rra  rra.b
+  rrc.b  sub.b  subc.b  swpb  sxt  xor.b

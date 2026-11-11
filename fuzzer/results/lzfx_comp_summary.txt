@@ -1,11 +1,11 @@
 Comparison Test: lzfx_comp
-Timestamp: Fri Aug  7 04:48:55 2026
+Timestamp: Mon Nov  9 21:23:43 2026
 
-Total runs: 20
-Successful comparisons: 20
+Total runs: 10
+Successful comparisons: 10
 Core failures: 0
 Bespoke failures: 0
 
-Matches: 20
+Matches: 10
 Mismatches: 0
 Match rate: 100.00%

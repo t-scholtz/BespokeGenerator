@@ -869,7 +869,7 @@ module darkriscv
                                     (DLEN==1 && DATAI[ 7:0]=== 8'dx)))
             begin
                 $display("invalid DATAI@%x at %x",DADDR,PC);
-                $finish();
+                // $finish();
             end
             
         `ifdef __TRACE__

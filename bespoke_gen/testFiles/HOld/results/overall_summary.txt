@@ -1,0 +1,18 @@
+Bespoke Generation Summary
+============================================================
+Timestamp: Mon Sep  7 19:31:37 2026
+Architecture: msp430
+Core: openMSP430
+
+Total tests: 1
+Passed: 1
+Failed: 0
+Average match rate: 100.00%
+Average generation time: 164.70s
+Original gate count: 7068
+Average final bespoke gate count: 3879.0
+Average gate reduction: 45.12%
+
+Per-test results:
+test_name,status,match_rate_percent,generation_time_sec,raw_gate_count,final_gate_count,gate_reduction_percent,resynth_ok
+sha256,PASSED,100.00,164.70,7068,3879,45.12,True
