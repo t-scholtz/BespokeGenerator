@@ -18,7 +18,7 @@ RESULTS_DIR = os.path.join(FUZZER_DIR, "results")
 TEMP_DIR = os.path.join(FUZZER_DIR, "temp")
 TEST_FILES_DIR = os.path.join(FUZZER_DIR, "testFiles")
 
-TIMEOUT = 10000
+TIMEOUT = int(os.environ.get("FUZZER_TIMEOUT", 1800))  # seconds per sim; was 10000 (2.8 h per hung case)
 
 # Number of (input file) comparisons to run concurrently.
 # Override with the FUZZER_WORKERS env var if needed.
@@ -108,8 +108,10 @@ class FuzzerComparison:
                 subprocess.run(
                     ["vvp", vvp_abs],
                     cwd=work_dir,
-                    capture_output=True,
-                    text=True,
+                    # Output is never read; testbench VERBOSE=2 prints ~100 MB/min,
+                    # so capturing it let one hung sim eat tens of GB of RAM.
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
                     timeout=TIMEOUT,
                 )
             except subprocess.TimeoutExpired:

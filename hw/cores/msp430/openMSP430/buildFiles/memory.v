@@ -184,8 +184,10 @@ always @(posedge dmem_clk) begin
 end
 
 // Output: combinational read from registered address.
-// If the stored word has any X bits, propagate all-X so the caller sees corruption.
-assign dmem_dout = (^mem[dmem_addr_reg] === 1'bx) ? 16'hxxxx : mem[dmem_addr_reg];
+// Return the stored word as-is: unwritten bits stay X, written bits keep their
+// value. (Forcing the whole word to X broke byte variables whose neighbouring
+// byte was never written - the CPU branched on X and hung.)
+assign dmem_dout = mem[dmem_addr_reg];
 
 // Initialize RAM to zero
 //=======================

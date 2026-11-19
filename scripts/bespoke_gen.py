@@ -24,6 +24,11 @@ BESPOKE_PROCESSORS_DIR = "hw/processors"
 # Override with the BESPOKE_WORKERS env var if needed.
 MAX_WORKERS = int(os.environ.get("BESPOKE_WORKERS", os.cpu_count() or 4))
 
+# Wall-clock limit (seconds) for one vector simulation. A vector whose patched
+# code never reaches the trap (e.g. a forced branch that turns a loop endless)
+# would otherwise run forever. Override with BESPOKE_SIM_TIMEOUT.
+SIM_TIMEOUT = int(os.environ.get("BESPOKE_SIM_TIMEOUT", 1800))
+
 # Global variables
 arch = "msp430"
 core = "openMSP430"
@@ -141,14 +146,23 @@ def run_netlist_case(code, base_name, count, net_vvp_abs):
         os.makedirs(os.path.join(work_dir, "output"), exist_ok=True)
         shutil.copy(code, os.path.join(work_dir, "hw", "testbench", "code.hex"))
 
-        result = subprocess.run(
-            ["vvp", net_vvp_abs],
-            cwd=work_dir,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            check=False,
-        )
+        # Send the (very verbose, VERBOSE=2) sim output to a file, not a pipe:
+        # holding it in memory let one endless vector grow to tens of GB.
+        sim_log = os.path.join(work_dir, "sim.log")
+        try:
+            with open(sim_log, "w") as log:
+                subprocess.run(
+                    ["vvp", net_vvp_abs],
+                    cwd=work_dir,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    check=False,
+                    timeout=SIM_TIMEOUT,
+                )
+        except subprocess.TimeoutExpired:
+            print(f"WARNING: vector did not finish within {SIM_TIMEOUT}s, "
+                  f"skipping its waveform: {code}")
+            return False
 
         # Don't assume where VCD_FILE points (it's a hardcoded path in
         # testbench.v and can live anywhere under the sim cwd) - just find
@@ -157,9 +171,13 @@ def run_netlist_case(code, base_name, count, net_vvp_abs):
         vcd_dst = os.path.join(TEMP_DIR, f"{base_name}_{count}.vcd")
         if vcd_matches:
             shutil.copy(vcd_matches[0], vcd_dst)
-        else:
-            print(f"WARNING: no waveform produced for {code}")
-            print(result.stdout[-1500:])
+            return True
+        print(f"WARNING: no waveform produced for {code}")
+        with open(sim_log, "rb") as log:
+            log.seek(0, os.SEEK_END)
+            log.seek(max(0, log.tell() - 1500))
+            print(log.read().decode(errors="replace"))
+        return False
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -193,11 +211,16 @@ def run_single_test(test, test_dir, split_files, source_dir):
             pool.submit(run_netlist_case, code, base_name, i, net_vvp_abs): code
             for i, code in enumerate(split_files, start=1)
         }
+        skipped_vectors = []
         for done, future in enumerate(concurrent.futures.as_completed(futures), start=1):
             code = futures[future]
-            future.result()  # re-raise any exception from the worker
+            if not future.result():  # also re-raises any exception from the worker
+                skipped_vectors.append(os.path.basename(code))
             print(f"Executed test {done}/{len(split_files)}: {code}")
-    count = len(split_files)
+    count = len(split_files) - len(skipped_vectors)
+    if skipped_vectors:
+        print(f"WARNING: {len(skipped_vectors)} vector(s) gave no waveform and were left out: "
+              f"{', '.join(sorted(skipped_vectors))}")
 
     # Combine the set of VCD files into a bespoke processor
     print(f"\nGenerating bespoke processor from {count} VCD files...")
@@ -281,6 +304,7 @@ def run_single_test(test, test_dir, split_files, source_dir):
                 'final_gate_count': final_gate_count,
                 'gate_reduction_percent': gate_reduction_percent,
                 'resynth_ok': resynth_ok,
+                'skipped_vectors': sorted(skipped_vectors),
             }
         else:
             r = fuzz.results
@@ -302,6 +326,7 @@ def run_single_test(test, test_dir, split_files, source_dir):
                 'final_gate_count': final_gate_count,
                 'gate_reduction_percent': gate_reduction_percent,
                 'resynth_ok': resynth_ok,
+                'skipped_vectors': sorted(skipped_vectors),
             }
 
     except Exception as e:
